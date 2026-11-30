@@ -1,4 +1,4 @@
-import mimetypes
+﻿import mimetypes
 import os
 
 from django.conf import settings
@@ -123,7 +123,6 @@ def serve_media(request, path):
     if row:
         return HttpResponse(bytes(row[1]), content_type=row[0])
 
-    # Dự phòng cho các ảnh mẫu có sẵn trong thư mục media/ trên GitHub
     try:
         full_path = safe_join(str(settings.MEDIA_ROOT), clean_name)
     except ValueError:
