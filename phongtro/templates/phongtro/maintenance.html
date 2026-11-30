@@ -1,0 +1,118 @@
+{% extends "phongtro/base.html" %}
+{% block title %}Sự cố & Sửa chữa{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1>Quản lý sự cố & Sửa chữa</h1>
+    <p class="page-sub">
+      Hiện có {{ maintenance_requests|length }} yêu cầu
+      {% if pending_count %} • <strong style="color:#b45309;">{{ pending_count }} đang chờ xử lý</strong>{% endif %}
+    </p>
+  </div>
+</div>
+
+<div class="toolbar">
+  <div class="filter-pills">
+    <a class="pill {% if not status_filter %}active{% endif %}" href="{% url 'phongtro:maintenance' %}{% if keyword %}?q={{ keyword }}{% endif %}">Tất cả</a>
+    <a class="pill {% if status_filter == 'Chờ xử lý' %}active{% endif %}" href="{% url 'phongtro:maintenance' %}?status=Chờ xử lý{% if keyword %}&q={{ keyword }}{% endif %}">Chờ xử lý</a>
+    <a class="pill {% if status_filter == 'Đang sửa' %}active{% endif %}" href="{% url 'phongtro:maintenance' %}?status=Đang sửa{% if keyword %}&q={{ keyword }}{% endif %}">Đang sửa</a>
+    <a class="pill {% if status_filter == 'Hoàn thành' %}active{% endif %}" href="{% url 'phongtro:maintenance' %}?status=Hoàn thành{% if keyword %}&q={{ keyword }}{% endif %}">Hoàn thành</a>
+  </div>
+
+  <form method="get" class="actions" style="flex:1; justify-content:flex-end; min-width:240px;">
+    {% if status_filter %}<input type="hidden" name="status" value="{{ status_filter }}" />{% endif %}
+    <input name="q" value="{{ keyword }}" placeholder="Tìm phòng, người thuê, sự cố..." style="max-width:240px; padding:7px 11px; background:var(--surface-soft);" />
+    <button class="btn btn-outline btn-sm" type="submit">Lọc</button>
+    {% if keyword or status_filter %}
+      <a class="btn btn-outline btn-sm" href="{% url 'phongtro:maintenance' %}">Xóa</a>
+    {% endif %}
+  </form>
+</div>
+
+<div class="card" style="padding:0; overflow:hidden;">
+  {% if maintenance_requests %}
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Thời gian</th>
+            <th>Phòng / Người gửi</th>
+            <th>Nội dung sự cố</th>
+            <th>Mức độ</th>
+            <th>Trạng thái</th>
+            <th style="min-width:270px;">Xử lý & Phản hồi</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for req in maintenance_requests %}
+          <tr>
+            <td style="white-space:nowrap; font-size:0.84rem; color:var(--muted);">
+              {{ req.created_at|date:"d/m/Y H:i" }}
+            </td>
+            <td>
+              <div><strong>Phòng {{ req.room.code }}</strong></div>
+              <div style="font-size:0.83rem; color:var(--muted);">{{ req.tenant.full_name }} ({{ req.tenant.phone }})</div>
+            </td>
+            <td>
+              <div style="font-weight:600; color:var(--text);">{{ req.title }}</div>
+              {% if req.description %}
+                <div style="font-size:0.84rem; color:var(--text-secondary); margin-top:2px;">{{ req.description }}</div>
+              {% endif %}
+              {% if req.image %}
+                <div style="margin-top:6px;">
+                  <a href="{{ req.image.url }}" target="_blank" style="display:inline-flex; align-items:center; gap:6px; font-size:0.8rem; font-weight:600;">
+                    <img src="{{ req.image.url }}" alt="Ảnh sự cố" style="width:44px; height:44px; object-fit:cover; border-radius:6px; border:1px solid var(--border);" />
+                    Xem ảnh &nearr;
+                  </a>
+                </div>
+              {% endif %}
+            </td>
+            <td>
+              {% if req.priority == 'Khẩn cấp' %}
+                <span class="badge badge-amber" style="font-weight:700;">Khẩn cấp</span>
+              {% elif req.priority == 'Trung bình' %}
+                <span class="badge badge-blue">Trung bình</span>
+              {% else %}
+                <span class="badge badge-gray">Thấp</span>
+              {% endif %}
+            </td>
+            <td>
+              {% if req.status == 'Hoàn thành' %}
+                <span class="badge badge-green">Hoàn thành</span>
+              {% elif req.status == 'Đang sửa' %}
+                <span class="badge badge-blue">Đang sửa</span>
+              {% else %}
+                <span class="badge badge-amber">Chờ xử lý</span>
+              {% endif %}
+            </td>
+            <td>
+              <form method="post" action="{% url 'phongtro:maintenance_update' req.id %}" style="display:flex; flex-direction:column; gap:6px;">
+                {% csrf_token %}
+                <div class="actions">
+                  <select name="status" style="padding:5px 8px; font-size:0.82rem; width:auto;">
+                    <option value="Chờ xử lý" {% if req.status == 'Chờ xử lý' %}selected{% endif %}>Chờ xử lý</option>
+                    <option value="Đang sửa" {% if req.status == 'Đang sửa' %}selected{% endif %}>Đang sửa</option>
+                    <option value="Hoàn thành" {% if req.status == 'Hoàn thành' %}selected{% endif %}>Hoàn thành</option>
+                  </select>
+                  <button class="btn btn-primary btn-sm" type="submit">Lưu</button>
+                </div>
+                <input name="landlord_note" value="{{ req.landlord_note }}" placeholder="Nhập phản hồi / lịch sửa..." style="padding:5px 8px; font-size:0.82rem;" />
+              </form>
+              <form method="post" action="{% url 'phongtro:maintenance_delete' req.id %}" style="margin-top:6px;" onsubmit="return confirm('Xóa yêu cầu sửa chữa này?');">
+                {% csrf_token %}
+                <button class="btn btn-danger btn-sm" type="submit">Xóa yêu cầu</button>
+              </form>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <div class="empty-state">
+      <p style="font-weight:600; color:var(--text); margin-bottom:4px;">Chưa có yêu cầu sửa chữa nào</p>
+      <p style="font-size:0.88rem;">Khi người thuê báo cáo hỏng hóc từ trang Phòng của tôi, yêu cầu sẽ hiển thị tại đây.</p>
+    </div>
+  {% endif %}
+</div>
+{% endblock %}

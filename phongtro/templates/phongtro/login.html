@@ -1,0 +1,37 @@
+{% extends "phongtro/base.html" %}
+{% block title %}Đăng nhập - Quản Lý Phòng Trọ{% endblock %}
+{% block auth_content %}
+<div class="auth-card">
+  <div class="auth-header">
+    <div class="brand-icon">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+        <path d="M3 10.5L12 3l9 7.5"></path>
+        <path d="M5 9.5V20h14V9.5"></path>
+        <path d="M9 20v-6h6v6"></path>
+      </svg>
+    </div>
+    <h1>Chào mừng trở lại</h1>
+    <p>Đăng nhập tài khoản Chủ trọ hoặc Người thuê</p>
+  </div>
+
+  <form method="post">
+    {% csrf_token %}
+    <div class="form-field">
+      <label>Tên đăng nhập</label>
+      <input name="username" required autofocus placeholder="VD: chutro hoặc nguoithue" />
+    </div>
+    <div class="form-field" style="margin-bottom:20px;">
+      <label>Mật khẩu</label>
+      <input type="password" name="password" required placeholder="Nhập mật khẩu" />
+    </div>
+    <button class="btn btn-primary" type="submit" style="width:100%; padding:11px;">Đăng nhập</button>
+  </form>
+
+  <div class="auth-footer">
+    Chưa có tài khoản? <a href="{% url 'phongtro:register' %}" style="font-weight:600;">Đăng ký ngay</a>
+    <div style="margin-top:10px;">
+      <a href="{% url 'phongtro:rooms' %}" style="color:var(--muted); font-size:0.84rem;">← Xem phòng trọ không cần đăng nhập</a>
+    </div>
+  </div>
+</div>
+{% endblock %}

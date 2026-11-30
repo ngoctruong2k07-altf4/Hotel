@@ -1,0 +1,76 @@
+{% load vnd_filters %}
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <title>Phiếu thu phòng {{ inv.contract.room.code }} - {{ inv.billing_month }}</title>
+  <style>
+    body { font-family: system-ui, -apple-system, sans-serif; color: #111; padding: 32px; max-width: 680px; margin: auto; }
+    h1 { text-align: center; margin-bottom: 4px; font-size: 1.4rem; }
+    .sub { text-align: center; color: #555; margin-bottom: 24px; }
+    .meta { display: flex; justify-content: space-between; margin-bottom: 18px; line-height: 1.7; }
+    table { width: 100%; border-collapse: collapse; margin-bottom: 18px; }
+    th, td { border: 1px solid #cbd5e1; padding: 9px 10px; text-align: left; }
+    th { background: #f1f5f9; }
+    .right { text-align: right; }
+    .total { font-size: 1.15rem; font-weight: 700; }
+    .no-print { margin-top: 20px; text-align: center; }
+    @media print { .no-print { display: none; } }
+  </style>
+</head>
+<body>
+  <h1>PHIẾU BÁO TIỀN PHÒNG TRỌ</h1>
+  <div class="sub">Kỳ thanh toán: Tháng {{ inv.billing_month }}</div>
+
+  <div class="meta">
+    <div>
+      <div><strong>Phòng:</strong> {{ inv.contract.room.code }} (Tầng {{ inv.contract.room.floor }})</div>
+      <div><strong>Khách thuê:</strong> {{ inv.contract.tenant.full_name }}</div>
+    </div>
+    <div>
+      <div><strong>Điện thoại:</strong> {{ inv.contract.tenant.phone }}</div>
+      <div><strong>Trạng thái:</strong> {{ inv.status }}</div>
+    </div>
+  </div>
+
+  <table>
+    <thead>
+      <tr>
+        <th>Khoản mục</th>
+        <th>Chi tiết</th>
+        <th class="right">Thành tiền</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td>Tiền thuê phòng</td>
+        <td>Theo hợp đồng</td>
+        <td class="right">{{ inv.room_price|vnd }}</td>
+      </tr>
+      <tr>
+        <td>Tiền điện</td>
+        <td>{{ inv.elec_old }} &rarr; {{ inv.elec_new }} ({{ inv.elec_used }} kWh &times; {{ inv.elec_unit_price|vnd }})</td>
+        <td class="right">{{ inv.elec_cost|vnd }}</td>
+      </tr>
+      <tr>
+        <td>Tiền nước</td>
+        <td>{{ inv.water_old }} &rarr; {{ inv.water_new }} ({{ inv.water_used }} m³ &times; {{ inv.water_unit_price|vnd }})</td>
+        <td class="right">{{ inv.water_cost|vnd }}</td>
+      </tr>
+      <tr>
+        <td>Phí dịch vụ (rác, wifi...)</td>
+        <td>Trọn gói tháng</td>
+        <td class="right">{{ inv.service_fee|vnd }}</td>
+      </tr>
+      <tr class="total">
+        <td colspan="2">TỔNG CỘNG THANH TOÁN</td>
+        <td class="right">{{ inv.total_amount|vnd }}</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <div class="no-print">
+    <button onclick="window.print()" style="padding:10px 20px; font-size:1rem; cursor:pointer;">In phiếu thu</button>
+  </div>
+</body>
+</html>

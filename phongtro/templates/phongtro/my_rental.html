@@ -1,0 +1,509 @@
+{% extends "phongtro/base.html" %}
+{% load vnd_filters %}
+{% block title %}Phòng đang thuê của tôi{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1>Phòng của tôi</h1>
+    <p class="page-sub">Theo dõi hợp đồng thuê phòng, thanh toán VietQR, báo cáo sự cố và trả phòng</p>
+  </div>
+  <div class="actions">
+    {% if active_contracts %}
+      <button id="toggle-maintenance-form" class="btn btn-primary" type="button">
+        <i data-lucide="wrench"></i> Báo cáo sự cố
+      </button>
+    {% endif %}
+    <a class="btn btn-outline" href="{% url 'phongtro:rooms' %}">
+      <i data-lucide="search"></i> Tìm phòng trống
+    </a>
+  </div>
+</div>
+
+{% if active_contracts %}
+<div id="maintenance-form-panel" class="card collapsible-panel">
+  <h2>Gửi yêu cầu sửa chữa / Báo cáo sự cố</h2>
+  <form method="post" action="{% url 'phongtro:maintenance_create' %}" enctype="multipart/form-data" class="form-grid">
+    {% csrf_token %}
+    <div>
+      <label>Phòng đang thuê *</label>
+      <select name="room_id" required>
+        {% for c in active_contracts %}
+          <option value="{{ c.room.id }}">Phòng {{ c.room.code }}{% if c.room.district %} - {{ c.room.district }}{% endif %}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div>
+      <label>Mức độ ưu tiên</label>
+      <select name="priority">
+        <option value="Thấp">Thấp (không gấp)</option>
+        <option value="Trung bình" selected>Trung bình</option>
+        <option value="Khẩn cấp">Khẩn cấp (mất điện/nước, rò rỉ...)</option>
+      </select>
+    </div>
+    <div style="grid-column: span 2;">
+      <label>Tiêu đề sự cố *</label>
+      <input name="title" placeholder="VD: Hỏng vòi nước bồn rửa mặt / Máy lạnh không mát" required />
+    </div>
+    <div style="grid-column: 1 / -1;">
+      <label>Mô tả chi tiết tình trạng</label>
+      <textarea name="description" rows="2" placeholder="Mô tả rõ vị trí hỏng hóc và khung giờ thuận tiện để thợ vào sửa..."></textarea>
+    </div>
+    <div style="grid-column: 1 / -1;">
+      <label>Ảnh chụp minh họa (không bắt buộc)</label>
+      <input type="file" name="image" accept="image/*" />
+    </div>
+    <div style="grid-column: 1 / -1; display:flex; justify-content:flex-end; gap:8px;">
+      <button type="button" id="btn-cancel-maintenance" class="btn btn-outline">Hủy</button>
+      <button type="submit" class="btn btn-primary">
+        <i data-lucide="send"></i> Gửi yêu cầu
+      </button>
+    </div>
+  </form>
+</div>
+{% endif %}
+
+{% if active_contracts %}
+  {% for c in active_contracts %}
+  <div class="card">
+    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:14px;">
+      <div>
+        <h2 style="margin:0;">Phòng {{ c.room.code }}{% if c.room.district %} — {{ c.room.district }}{% endif %}</h2>
+        {% if c.room.address %}
+          <p style="font-size:0.86rem; color:var(--muted); margin-top:2px;">{{ c.room.address }}</p>
+        {% endif %}
+      </div>
+      <div class="actions">
+        <span class="badge badge-green">Hợp đồng hiệu lực</span>
+        <a class="btn btn-outline btn-sm" href="{% url 'phongtro:room_detail' c.room.id %}">Xem chi tiết phòng</a>
+        {% if c.pending_checkout %}
+          <form method="post" action="{% url 'phongtro:checkout_cancel' c.pending_checkout.id %}" onsubmit="return confirm('Hủy yêu cầu trả phòng {{ c.room.code }}?');">
+            {% csrf_token %}
+            <button class="btn btn-danger btn-sm" type="submit">Hủy yêu cầu trả phòng</button>
+          </form>
+        {% else %}
+          <button type="button" class="btn btn-outline btn-sm js-toggle-checkout" data-target="checkout-panel-{{ c.id }}">
+            <i data-lucide="log-out"></i> Yêu cầu trả phòng
+          </button>
+        {% endif %}
+      </div>
+    </div>
+
+    {% if c.pending_checkout %}
+      <div style="margin-bottom:14px; padding:10px 14px; border-radius:10px; background:#fef3c7; border:1px solid #fcd34d; color:#92400e; font-size:0.86rem;">
+        <strong>Đang chờ chủ trọ duyệt trả phòng:</strong> Ngày dự kiến trả <strong>{{ c.pending_checkout.desired_date|date:"d/m/Y" }}</strong>
+        {% if c.pending_checkout.reason %} — Lý do: <em>{{ c.pending_checkout.reason }}</em>{% endif %}
+      </div>
+    {% elif c.latest_checkout and c.latest_checkout.status == 'Từ chối' %}
+      <div style="margin-bottom:14px; padding:10px 14px; border-radius:10px; background:#fee2e2; border:1px solid #fca5a5; color:#991b1b; font-size:0.86rem;">
+        <strong>Yêu cầu trả phòng ngày {{ c.latest_checkout.desired_date|date:"d/m/Y" }} đã bị từ chối:</strong>
+        {{ c.latest_checkout.landlord_note|default:"Chủ trọ chưa chấp thuận yêu cầu trả phòng." }}
+      </div>
+    {% endif %}
+
+    {% if not c.pending_checkout %}
+      <div id="checkout-panel-{{ c.id }}" class="collapsible-panel" style="margin-bottom:14px; padding:14px; border-radius:10px; background:var(--surface-soft); border:1px solid var(--border);">
+        <h3 style="font-size:0.95rem; margin-bottom:10px;">Gửi yêu cầu trả phòng {{ c.room.code }}</h3>
+        <form method="post" action="{% url 'phongtro:checkout_create' %}" class="form-grid">
+          {% csrf_token %}
+          <input type="hidden" name="contract_id" value="{{ c.id }}" />
+          <div>
+            <label>Ngày dự kiến trả phòng *</label>
+            <input type="date" name="desired_date" value="{{ default_checkout_date }}" min="{{ today }}" required />
+          </div>
+          <div style="grid-column: span 3;">
+            <label>Lý do trả phòng</label>
+            <input name="reason" placeholder="VD: Chuyển công tác, kết thúc thời hạn thuê..." />
+          </div>
+          <div style="grid-column: 1 / -1; display:flex; justify-content:flex-end; gap:8px;">
+            <button type="button" class="btn btn-outline btn-sm js-toggle-checkout" data-target="checkout-panel-{{ c.id }}">Đóng</button>
+            <button type="submit" class="btn btn-primary btn-sm" onclick="return confirm('Xác nhận gửi yêu cầu trả phòng {{ c.room.code }} đến chủ trọ?');">
+              Gửi yêu cầu trả phòng
+            </button>
+          </div>
+        </form>
+      </div>
+    {% endif %}
+
+    <div class="spec-list" style="margin-top:0;">
+      <div class="spec-box">
+        <span>Giá thuê hàng tháng</span>
+        <strong style="color:var(--primary);">{{ c.monthly_rent|vnd }}</strong>
+      </div>
+      <div class="spec-box">
+        <span>Tiền cọc</span>
+        <strong>{{ c.deposit|vnd }}</strong>
+      </div>
+      <div class="spec-box">
+        <span>Thời hạn hợp đồng</span>
+        <strong>{{ c.start_date|date:"d/m/Y" }} → {{ c.end_date|date:"d/m/Y" }}</strong>
+      </div>
+      <div class="spec-box">
+        <span>Liên hệ chủ trọ</span>
+        <strong>
+          {% if c.room.owner and c.room.owner.profile %}
+            {{ c.room.owner.profile.full_name|default:c.room.owner.username }} ({{ c.room.owner.profile.phone|default:"—" }})
+          {% else %}
+            Đang cập nhật
+          {% endif %}
+        </strong>
+      </div>
+    </div>
+
+    {% if c.roommates.all %}
+      <div style="margin-top:12px; padding-top:12px; border-top:1px solid var(--border); font-size:0.86rem;">
+        <strong>Thành viên ở ghép ({{ c.total_occupants }}/{{ c.room.max_occupants }} người):</strong>
+        {% for rm in c.roommates.all %}
+          <span class="badge badge-gray" style="margin-left:4px;">{{ rm.full_name }} ({{ rm.relationship }})</span>
+        {% endfor %}
+      </div>
+    {% endif %}
+  </div>
+  {% endfor %}
+
+  <div class="card">
+    <h2>Hóa đơn tiền phòng & điện nước</h2>
+    {% if invoices %}
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Tháng</th>
+              <th>Phòng</th>
+              <th>Tiền phòng</th>
+              <th>Điện (kWh)</th>
+              <th>Nước (m³)</th>
+              <th>Dịch vụ</th>
+              <th>Tổng cộng</th>
+              <th>Trạng thái</th>
+              <th>Thanh toán</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for inv in invoices %}
+            <tr>
+              <td><strong>{{ inv.billing_month }}</strong></td>
+              <td>{{ inv.contract.room.code }}</td>
+              <td>{{ inv.room_price|vnd }}</td>
+              <td>{{ inv.elec_used }} ({{ inv.elec_cost|vnd }})</td>
+              <td>{{ inv.water_used }} ({{ inv.water_cost|vnd }})</td>
+              <td>{{ inv.service_fee|vnd }}</td>
+              <td><strong style="color:var(--primary);">{{ inv.total_amount|vnd }}</strong></td>
+              <td>
+                {% if inv.status == 'Đã thanh toán' %}
+                  <span class="badge badge-green">Đã thanh toán</span>
+                {% elif inv.tenant_reported_paid %}
+                  <span class="badge badge-blue">Đã báo chuyển khoản</span>
+                {% else %}
+                  <span class="badge badge-amber">Chưa thanh toán</span>
+                {% endif %}
+              </td>
+              <td>
+                {% if inv.status == 'Chưa thanh toán' %}
+                  <div class="actions">
+                    <button
+                      type="button"
+                      class="btn btn-outline btn-sm js-open-qr-modal"
+                      data-qr="{{ inv.vietqr_url }}"
+                      data-month="{{ inv.billing_month }}"
+                      data-room="{{ inv.contract.room.code }}"
+                      data-bank="{% if inv.contract.room.owner and inv.contract.room.owner.profile %}{{ inv.contract.room.owner.profile.bank_code }}{% endif %}"
+                      data-account="{% if inv.contract.room.owner and inv.contract.room.owner.profile %}{{ inv.contract.room.owner.profile.bank_account }}{% endif %}"
+                      data-accname="{% if inv.contract.room.owner and inv.contract.room.owner.profile %}{{ inv.contract.room.owner.profile.bank_account_name|default:inv.contract.room.owner.profile.full_name }}{% endif %}"
+                      data-amount="{{ inv.total_amount }}"
+                      data-amount-fmt="{{ inv.total_amount|vnd }}"
+                      data-content="{{ inv.transfer_content }}"
+                    >
+                      <i data-lucide="qr-code"></i> Mã VietQR
+                    </button>
+                    {% if not inv.tenant_reported_paid %}
+                      <form method="post" action="{% url 'phongtro:invoice_report_paid' inv.id %}" onsubmit="return confirm('Xác nhận bạn đã chuyển khoản {{ inv.total_amount|vnd }} cho chủ trọ?');">
+                        {% csrf_token %}
+                        <button type="submit" class="btn btn-primary btn-sm">Báo đã CK</button>
+                      </form>
+                    {% endif %}
+                  </div>
+                {% else %}
+                  <span style="font-size:0.82rem; color:var(--muted);">Hoàn tất</span>
+                {% endif %}
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <p style="font-size:0.9rem; color:var(--muted);">Chưa có hóa đơn nào được lập cho phòng của bạn.</p>
+    {% endif %}
+  </div>
+
+  <div class="card">
+    <h2>Yêu cầu sửa chữa & Bảo trì đã gửi</h2>
+    {% if maintenance_requests %}
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Ngày gửi</th>
+              <th>Phòng</th>
+              <th>Sự cố</th>
+              <th>Mức độ</th>
+              <th>Trạng thái</th>
+              <th>Phản hồi của chủ trọ</th>
+              <th>Thao tác</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for req in maintenance_requests %}
+            <tr>
+              <td style="white-space:nowrap; font-size:0.84rem; color:var(--muted);">{{ req.created_at|date:"d/m/Y H:i" }}</td>
+              <td><strong>{{ req.room.code }}</strong></td>
+              <td>
+                <div style="font-weight:600;">{{ req.title }}</div>
+                {% if req.description %}
+                  <div style="font-size:0.83rem; color:var(--muted);">{{ req.description }}</div>
+                {% endif %}
+                {% if req.image %}
+                  <a href="{{ req.image.url }}" target="_blank" style="font-size:0.8rem; font-weight:600;">Xem ảnh đính kèm &nearr;</a>
+                {% endif %}
+              </td>
+              <td>
+                {% if req.priority == 'Khẩn cấp' %}
+                  <span class="badge badge-amber">Khẩn cấp</span>
+                {% elif req.priority == 'Trung bình' %}
+                  <span class="badge badge-blue">Trung bình</span>
+                {% else %}
+                  <span class="badge badge-gray">Thấp</span>
+                {% endif %}
+              </td>
+              <td>
+                {% if req.status == 'Hoàn thành' %}
+                  <span class="badge badge-green">Hoàn thành</span>
+                {% elif req.status == 'Đang sửa' %}
+                  <span class="badge badge-blue">Đang sửa</span>
+                {% else %}
+                  <span class="badge badge-amber">Chờ xử lý</span>
+                {% endif %}
+              </td>
+              <td style="font-size:0.85rem; color:var(--text-secondary);">
+                {{ req.landlord_note|default:"Đang chờ chủ trọ phản hồi" }}
+              </td>
+              <td>
+                {% if req.status == 'Chờ xử lý' %}
+                  <form method="post" action="{% url 'phongtro:maintenance_delete' req.id %}" onsubmit="return confirm('Hủy yêu cầu sửa chữa này?');">
+                    {% csrf_token %}
+                    <button class="btn btn-danger btn-sm" type="submit">Hủy</button>
+                  </form>
+                {% else %}
+                  <span style="font-size:0.8rem; color:var(--muted);">—</span>
+                {% endif %}
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <p style="font-size:0.9rem; color:var(--muted);">Bạn chưa gửi yêu cầu sửa chữa nào. Bấm <strong>Báo cáo sự cố</strong> ở góc trên nếu phòng có thiết bị hỏng hóc.</p>
+    {% endif %}
+  </div>
+{% else %}
+  <div class="card empty-state">
+    <p style="font-weight:600; color:var(--text); margin-bottom:6px;">Bạn chưa thuê phòng nào</p>
+    <p style="font-size:0.88rem; margin-bottom:14px;">Hãy xem danh sách các phòng trống và bấm <strong>Thuê phòng</strong> để đăng ký ngay.</p>
+    <a class="btn btn-primary" href="{% url 'phongtro:rooms' %}">Xem danh sách phòng trống</a>
+  </div>
+{% endif %}
+
+{% if past_contracts %}
+<div class="card">
+  <h2>Lịch sử thuê phòng & Quyết toán trả phòng</h2>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Phòng</th>
+          <th>Thời gian thuê</th>
+          <th>Giá thuê</th>
+          <th>Tiền cọc</th>
+          <th>Quyết toán cọc</th>
+          <th>Trạng thái</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for pc in past_contracts %}
+        <tr>
+          <td><strong>{{ pc.room.code }}</strong></td>
+          <td>{{ pc.start_date|date:"d/m/Y" }} → {{ pc.end_date|date:"d/m/Y" }}</td>
+          <td>{{ pc.monthly_rent|vnd }}</td>
+          <td>{{ pc.deposit|vnd }}</td>
+          <td style="font-size:0.84rem;">
+            {% if pc.latest_checkout and pc.latest_checkout.status == 'Đã duyệt' %}
+              Khấu trừ: {{ pc.latest_checkout.deduction_amount|vnd }} •
+              <strong style="color:var(--success);">Hoàn trả: {{ pc.latest_checkout.refund_amount|vnd }}</strong>
+            {% else %}
+              —
+            {% endif %}
+          </td>
+          <td><span class="badge badge-gray">Đã thanh lý</span></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endif %}
+
+<!-- Popup Modal Thanh toán VietQR -->
+<div id="vietqr-modal" class="ui-modal-backdrop" role="dialog" aria-modal="true">
+  <div class="ui-modal-box" style="max-width:480px;">
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px;">
+      <div class="ui-modal-header" style="margin-bottom:0;">
+        <div class="ui-modal-badge info">
+          <i data-lucide="qr-code"></i>
+        </div>
+        <div>
+          <h3 id="qr-modal-title" class="ui-modal-title">Thanh toán VietQR</h3>
+          <div style="font-size:0.8rem; color:var(--muted);">Quét mã bằng ứng dụng ngân hàng bất kỳ</div>
+        </div>
+      </div>
+      <button id="qr-modal-close" type="button" class="toast-close" style="font-size:22px;">&times;</button>
+    </div>
+
+    <div id="qr-modal-image-wrap" style="text-align:center; background:#f8fafc; border:1px solid #e2e8f0; border-radius:12px; padding:14px; margin-bottom:14px;">
+      <img id="qr-modal-img" src="" alt="Mã VietQR" style="width:210px; height:auto; border-radius:8px; background:#fff; padding:6px; border:1px solid #e2e8f0;" />
+    </div>
+
+    <div id="qr-modal-missing" style="display:none; padding:12px; border-radius:10px; background:#fef3c7; color:#92400e; font-size:0.85rem; margin-bottom:14px;">
+      Chủ trọ chưa cấu hình số tài khoản ngân hàng trên hệ thống. Bạn vui lòng liên hệ trực tiếp chủ trọ để thanh toán.
+    </div>
+
+    <div id="qr-modal-details" style="display:flex; flex-direction:column; gap:8px; font-size:0.87rem; margin-bottom:16px;">
+      <div style="display:flex; justify-content:space-between; align-items:center; padding:8px 12px; background:#f8fafc; border-radius:8px; border:1px solid #e2e8f0;">
+        <span>Ngân hàng: <strong id="qr-bank-name">—</strong></span>
+        <span style="color:var(--muted); font-size:0.8rem;" id="qr-acc-holder"></span>
+      </div>
+      <div style="display:flex; justify-content:space-between; align-items:center; padding:8px 12px; background:#f8fafc; border-radius:8px; border:1px solid #e2e8f0;">
+        <span>Số tài khoản: <strong id="qr-acc-num">—</strong></span>
+        <button type="button" class="btn btn-outline btn-sm js-copy-btn" data-copy-target="qr-acc-num">Sao chép</button>
+      </div>
+      <div style="display:flex; justify-content:space-between; align-items:center; padding:8px 12px; background:#f8fafc; border-radius:8px; border:1px solid #e2e8f0;">
+        <span>Số tiền: <strong id="qr-amount-display" style="color:var(--primary);">0 đ</strong></span>
+        <button id="qr-copy-amount-btn" type="button" class="btn btn-outline btn-sm js-copy-btn" data-copy-raw="">Sao chép</button>
+      </div>
+      <div style="display:flex; justify-content:space-between; align-items:center; padding:8px 12px; background:#f8fafc; border-radius:8px; border:1px solid #e2e8f0;">
+        <span>Nội dung CK: <strong id="qr-transfer-text">—</strong></span>
+        <button type="button" class="btn btn-outline btn-sm js-copy-btn" data-copy-target="qr-transfer-text">Sao chép</button>
+      </div>
+    </div>
+
+    <div class="ui-modal-actions">
+      <button id="qr-modal-done" type="button" class="btn btn-primary" style="width:100%;">Đóng cửa sổ</button>
+    </div>
+  </div>
+</div>
+
+<script>
+document.addEventListener("DOMContentLoaded", () => {
+  const toggleBtn = document.getElementById("toggle-maintenance-form");
+  const cancelBtn = document.getElementById("btn-cancel-maintenance");
+  const panel = document.getElementById("maintenance-form-panel");
+
+  if (toggleBtn && panel) {
+    toggleBtn.addEventListener("click", () => panel.classList.toggle("open"));
+  }
+  if (cancelBtn && panel) {
+    cancelBtn.addEventListener("click", () => panel.classList.remove("open"));
+  }
+
+  document.querySelectorAll(".js-toggle-checkout").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const target = document.getElementById(btn.getAttribute("data-target"));
+      if (target) target.classList.toggle("open");
+    });
+  });
+
+  // Popup Modal VietQR
+  const qrModal = document.getElementById("vietqr-modal");
+  const qrCloseBtn = document.getElementById("qr-modal-close");
+  const qrDoneBtn = document.getElementById("qr-modal-done");
+  const qrImgWrap = document.getElementById("qr-modal-image-wrap");
+  const qrImg = document.getElementById("qr-modal-img");
+  const qrMissing = document.getElementById("qr-modal-missing");
+  const qrDetails = document.getElementById("qr-modal-details");
+
+  const closeQrModal = () => {
+    if (qrModal) qrModal.classList.remove("open");
+  };
+
+  if (qrCloseBtn) qrCloseBtn.addEventListener("click", closeQrModal);
+  if (qrDoneBtn) qrDoneBtn.addEventListener("click", closeQrModal);
+  if (qrModal) {
+    qrModal.addEventListener("click", (e) => {
+      if (e.target === qrModal) closeQrModal();
+    });
+  }
+
+  document.querySelectorAll(".js-open-qr-modal").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const qrUrl = btn.dataset.qr || "";
+      const room = btn.dataset.room || "";
+      const month = btn.dataset.month || "";
+      const bank = btn.dataset.bank || "";
+      const account = btn.dataset.account || "";
+      const accName = btn.dataset.accname || "";
+      const amount = btn.dataset.amount || "0";
+      const amountFmt = btn.dataset.amountFmt || "0 đ";
+      const content = btn.dataset.content || "";
+
+      document.getElementById("qr-modal-title").textContent = `Thanh toán P.${room} (${month})`;
+      document.getElementById("qr-bank-name").textContent = bank || "—";
+      document.getElementById("qr-acc-holder").textContent = accName;
+      document.getElementById("qr-acc-num").textContent = account || "—";
+      document.getElementById("qr-amount-display").textContent = amountFmt;
+      document.getElementById("qr-copy-amount-btn").dataset.copyRaw = amount;
+      document.getElementById("qr-transfer-text").textContent = content;
+
+      if (qrUrl && account) {
+        qrImg.src = qrUrl;
+        qrImgWrap.style.display = "block";
+        qrDetails.style.display = "flex";
+        qrMissing.style.display = "none";
+      } else {
+        qrImgWrap.style.display = "none";
+        qrDetails.style.display = "none";
+        qrMissing.style.display = "block";
+      }
+
+      qrModal.classList.add("open");
+    });
+  });
+
+  // Sao chép 1 chạm
+  document.querySelectorAll(".js-copy-btn").forEach((btn) => {
+    btn.addEventListener("click", async () => {
+      let text = btn.dataset.copyRaw || "";
+      if (!text && btn.dataset.copyTarget) {
+        text = document.getElementById(btn.dataset.copyTarget)?.textContent.trim() || "";
+      }
+      if (!text || text === "—") return;
+
+      try {
+        await navigator.clipboard.writeText(text);
+      } catch {
+        const tmp = document.createElement("textarea");
+        tmp.value = text;
+        document.body.appendChild(tmp);
+        tmp.select();
+        document.execCommand("copy");
+        tmp.remove();
+      }
+      const oldText = btn.textContent;
+      btn.textContent = "Đã chép ✓";
+      setTimeout(() => {
+        btn.textContent = oldText;
+      }, 1500);
+    });
+  });
+});
+</script>
+{% endblock %}

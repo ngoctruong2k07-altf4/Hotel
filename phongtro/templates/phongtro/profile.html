@@ -1,0 +1,619 @@
+{% extends "phongtro/base.html" %}
+{% block title %}Thông tin cá nhân & Cài đặt chung{% endblock %}
+{% block content %}
+<style>
+  .settings-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 14px;
+  }
+  .settings-header h1 {
+    font-size: 1.55rem;
+    font-weight: 700;
+    margin: 0;
+  }
+  .settings-tabs {
+    display: flex;
+    gap: 24px;
+    border-bottom: 1px solid var(--border);
+    margin-bottom: 20px;
+  }
+  .settings-tab {
+    padding: 10px 2px;
+    font-size: 0.92rem;
+    font-weight: 600;
+    color: var(--muted);
+    text-decoration: none;
+    border-bottom: 2px solid transparent;
+    margin-bottom: -1px;
+    transition: color 0.15s ease;
+  }
+  .settings-tab:hover {
+    color: var(--text);
+  }
+  .settings-tab.active {
+    color: var(--primary);
+    border-bottom-color: var(--primary);
+  }
+
+  .settings-grid {
+    display: grid;
+    grid-template-columns: 1fr 1.15fr;
+    gap: 20px;
+    align-items: start;
+  }
+  .settings-card {
+    background: #fff;
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 22px;
+  }
+  .settings-card h2 {
+    font-size: 1.06rem;
+    font-weight: 700;
+    margin: 0 0 16px;
+  }
+  .field-group {
+    margin-bottom: 14px;
+  }
+  .field-group label {
+    display: block;
+    font-size: 0.84rem;
+    font-weight: 600;
+    color: var(--text);
+    margin-bottom: 6px;
+  }
+  .field-row-2 {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+    margin-bottom: 14px;
+  }
+  .field-hint {
+    font-size: 0.78rem;
+    color: var(--muted);
+    line-height: 1.45;
+    margin-top: 6px;
+  }
+
+  /* Logo upload box */
+  .logo-upload-row {
+    display: flex;
+    align-items: flex-start;
+    gap: 14px;
+  }
+  .logo-preview-box {
+    width: 58px;
+    height: 58px;
+    border-radius: 12px;
+    background: var(--primary-light);
+    border: 1px solid #dbeafe;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--primary);
+    flex-shrink: 0;
+    overflow: hidden;
+  }
+  .logo-preview-box img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+
+  /* Màu chủ đề pills */
+  .theme-pills {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .theme-pill-option {
+    cursor: pointer;
+    user-select: none;
+  }
+  .theme-pill-option input {
+    display: none;
+  }
+  .theme-pill-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 6px 13px;
+    border-radius: 999px;
+    border: 1px solid var(--border);
+    background: #fff;
+    font-size: 0.83rem;
+    font-weight: 600;
+    color: var(--text);
+    transition: all 0.15s ease;
+  }
+  .theme-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 999px;
+    display: inline-block;
+  }
+  .theme-pill-option input:checked + .theme-pill-label {
+    background: var(--pill-bg, #2563eb);
+    border-color: var(--pill-bg, #2563eb);
+    color: #fff;
+  }
+  .theme-pill-option input:checked + .theme-pill-label .theme-dot {
+    background: #fff !important;
+  }
+
+  /* VietQR & QR cá nhân */
+  .vietqr-split {
+    display: grid;
+    grid-template-columns: 1.25fr 0.95fr;
+    gap: 18px;
+    align-items: start;
+  }
+  .var-tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 8px;
+  }
+  .var-tag-btn {
+    padding: 3px 10px;
+    border-radius: 999px;
+    border: 1px solid var(--border);
+    background: #f8fafc;
+    color: var(--text-secondary);
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 0.77rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.14s ease;
+  }
+  .var-tag-btn:hover {
+    border-color: var(--primary);
+    color: var(--primary);
+    background: var(--primary-light);
+  }
+  .qr-preview-card {
+    background: #fff;
+    border: 1px solid #e2e8f0;
+    border-radius: 14px;
+    padding: 14px;
+    text-align: center;
+    box-shadow: 0 4px 14px rgba(15, 23, 42, 0.04);
+  }
+  .qr-preview-card img {
+    width: 100%;
+    max-width: 195px;
+    height: auto;
+    border-radius: 8px;
+    margin: 0 auto;
+    display: block;
+    object-fit: contain;
+  }
+  .qr-mode-badge {
+    display: inline-block;
+    margin-top: 8px;
+    padding: 2px 9px;
+    border-radius: 999px;
+    font-size: 0.73rem;
+    font-weight: 700;
+    background: var(--primary-light);
+    color: var(--primary);
+  }
+  .qr-upload-actions {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin-top: 10px;
+  }
+  .qr-sample-caption {
+    font-size: 0.77rem;
+    color: var(--muted);
+    line-height: 1.45;
+    margin-top: 10px;
+    text-align: left;
+  }
+</style>
+
+<!-- Header + Nút Lưu tất cả cài đặt -->
+<div class="settings-header">
+  <h1>{% if is_landlord_user %}Cài đặt chung & Thông tin cá nhân{% else %}Thông tin cá nhân{% endif %}</h1>
+  {% if active_tab == 'general' %}
+    <button type="submit" form="profile-main-form" class="btn btn-primary">
+      <i data-lucide="save"></i> Lưu tất cả cài đặt
+    </button>
+  {% endif %}
+</div>
+
+<!-- Tabs điều hướng -->
+<div class="settings-tabs">
+  <a class="settings-tab {% if active_tab == 'general' %}active{% endif %}" href="{% url 'phongtro:profile' %}?tab=general">
+    Cài đặt chung
+  </a>
+  <a class="settings-tab {% if active_tab == 'password' %}active{% endif %}" href="{% url 'phongtro:profile' %}?tab=password">
+    Đổi mật khẩu
+  </a>
+</div>
+
+{% if active_tab == 'general' %}
+  <form id="profile-main-form" method="post" enctype="multipart/form-data">
+    {% csrf_token %}
+    <input type="hidden" name="action" value="update_info" />
+    <input type="hidden" id="inp-remove-qr" name="remove_qr" value="0" />
+
+    <div class="settings-grid">
+      <!-- CỘT TRÁI: THÔNG TIN CHUNG -->
+      <div class="settings-card">
+        <h2>Chung</h2>
+
+        {% if is_landlord_user %}
+          <div class="field-group">
+            <label>Tên đơn vị cho thuê</label>
+            <input id="inp-business-name" name="business_name" value="{{ profile.business_name }}" placeholder="VD: Nhà trọ Bình An" />
+          </div>
+        {% endif %}
+
+        <div class="field-group">
+          <label>{% if is_landlord_user %}Người đại diện (Bên A) *{% else %}Họ và tên *{% endif %}</label>
+          <input name="full_name" value="{{ profile.full_name }}" placeholder="VD: Nguyễn Văn A" required />
+        </div>
+
+        <div class="field-row-2">
+          <div>
+            <label>{% if is_landlord_user %}CCCD người đại diện{% else %}Số CCCD/CMND{% endif %}</label>
+            <input name="cccd" value="{{ profile.cccd }}" placeholder="Số căn cước công dân" />
+          </div>
+          <div>
+            <label>{% if is_landlord_user %}SĐT người đại diện *{% else %}Số điện thoại *{% endif %}</label>
+            <input name="phone" value="{{ profile.phone }}" placeholder="0905xxxxxx" required />
+          </div>
+        </div>
+
+        <div class="field-group">
+          <label>{% if is_landlord_user %}Địa chỉ thường trú (Bên A){% else %}Địa chỉ thường trú{% endif %}</label>
+          <input name="address" value="{{ profile.address }}" placeholder="VD: 124 Nguyễn Văn Linh, Hải Châu, Đà Nẵng" />
+        </div>
+
+        <div class="field-group">
+          <label>Email liên hệ</label>
+          <input type="email" name="email" value="{{ user.email }}" placeholder="email@example.com" />
+        </div>
+
+        <div class="field-group">
+          <label>Logo</label>
+          <div class="logo-upload-row">
+            <div id="logo-preview-box" class="logo-preview-box">
+              {% if profile.logo %}
+                <img src="{{ profile.logo.url }}" alt="Logo" />
+              {% else %}
+                <i data-lucide="home" style="width:24px; height:24px;"></i>
+              {% endif %}
+            </div>
+            <div>
+              <input id="logo-file-input" type="file" name="logo" accept="image/*" style="display:none;" />
+              <button type="button" id="btn-trigger-logo" class="btn btn-outline btn-sm">
+                <i data-lucide="upload"></i> Tải logo lên
+              </button>
+              <div class="field-hint">
+                Hiện trên thanh tiêu đề và in lên ảnh hóa đơn gửi khách. Ảnh vuông hoặc gần vuông, nền trong suốt là đẹp nhất.
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="field-group">
+          <label>Màu chủ đề (Đồng bộ toàn hệ thống)</label>
+          <div class="theme-pills">
+            <label class="theme-pill-option" style="--pill-bg:#2563eb;">
+              <input type="radio" name="theme_color" value="blue" {% if profile.theme_color == 'blue' or not profile.theme_color %}checked{% endif %} />
+              <span class="theme-pill-label"><span class="theme-dot" style="background:#2563eb;"></span> Xanh dương</span>
+            </label>
+            <label class="theme-pill-option" style="--pill-bg:#7c3aed;">
+              <input type="radio" name="theme_color" value="purple" {% if profile.theme_color == 'purple' %}checked{% endif %} />
+              <span class="theme-pill-label"><span class="theme-dot" style="background:#7c3aed;"></span> Tím</span>
+            </label>
+            <label class="theme-pill-option" style="--pill-bg:#e11d74;">
+              <input type="radio" name="theme_color" value="pink" {% if profile.theme_color == 'pink' %}checked{% endif %} />
+              <span class="theme-pill-label"><span class="theme-dot" style="background:#e11d74;"></span> Hồng</span>
+            </label>
+            <label class="theme-pill-option" style="--pill-bg:#0f172a;">
+              <input type="radio" name="theme_color" value="slate" {% if profile.theme_color == 'slate' %}checked{% endif %} />
+              <span class="theme-pill-label"><span class="theme-dot" style="background:#0f172a;"></span> Mực đen</span>
+            </label>
+          </div>
+          <div class="field-hint">
+            Đổi màu thương hiệu cho toàn bộ nút bấm, menu, tab và hóa đơn.
+          </div>
+        </div>
+
+        {% if is_landlord_user %}
+          <div class="field-row-2" style="margin-bottom:0; padding-top:6px;">
+            <div>
+              <label>Số ngày hạn thanh toán hóa đơn</label>
+              <input type="number" name="invoice_due_days" value="{{ profile.invoice_due_days|default:10 }}" min="1" max="60" />
+            </div>
+            <div>
+              <label>Cảnh báo hợp đồng sắp hết hạn (số ngày)</label>
+              <input type="number" name="contract_alert_days" value="{{ profile.contract_alert_days|default:30 }}" min="1" max="180" />
+            </div>
+          </div>
+        {% endif %}
+      </div>
+
+      <!-- CỘT PHẢI: TÀI KHOẢN NHẬN TIỀN (VIETQR HOẶC ẢNH QR CÁ NHÂN) -->
+      {% if is_landlord_user %}
+        <div class="settings-card">
+          <h2 style="margin-bottom:4px;">Tài khoản nhận tiền (VietQR / QR cá nhân)</h2>
+          <p style="font-size:0.83rem; color:var(--muted); margin:0 0 18px;">
+            Bạn có thể tải ảnh mã QR cá nhân lên hoặc nhập số tài khoản để hệ thống tự tạo VietQR.
+          </p>
+
+          <div class="vietqr-split">
+            <div>
+              <div class="field-group">
+                <label>Ngân hàng</label>
+                <select id="qr-bank-select" name="bank_code">
+                  <option value="">-- Chọn ngân hàng --</option>
+                  {% for code, name in bank_choices %}
+                    <option value="{{ code }}" {% if profile.bank_code == code %}selected{% endif %}>{{ name }}</option>
+                  {% endfor %}
+                </select>
+              </div>
+
+              <div class="field-group">
+                <label>Số tài khoản</label>
+                <input id="qr-account-input" name="bank_account" value="{{ profile.bank_account }}" placeholder="VD: 00867738365" />
+              </div>
+
+              <div class="field-group">
+                <label>Tên chủ tài khoản</label>
+                <input id="qr-accname-input" name="bank_account_name" value="{{ profile.bank_account_name }}" placeholder="VD: NGUYEN VAN A" style="text-transform:uppercase;" />
+              </div>
+
+              <div class="field-group" style="margin-bottom:0;">
+                <label>Nội dung chuyển khoản</label>
+                <input id="qr-template-input" name="transfer_template" value="{{ profile.transfer_template|default:'Thanh toan {room} {month} {code}' }}" />
+                <div class="var-tags">
+                  <button type="button" class="var-tag-btn" data-token="{room}">{room}</button>
+                  <button type="button" class="var-tag-btn" data-token="{month}">{month}</button>
+                  <button type="button" class="var-tag-btn" data-token="{building}">{building}</button>
+                  <button type="button" class="var-tag-btn" data-token="{code}">{code}</button>
+                  <button type="button" class="var-tag-btn" data-token="{tenant}">{tenant}</button>
+                </div>
+                <div class="field-hint">
+                  Bấm để chèn. Ngân hàng không nhận dấu tiếng Việt nên hệ thống tự bỏ dấu và cắt còn 90 ký tự.
+                </div>
+              </div>
+            </div>
+
+            <!-- Cột xem trước & Upload ảnh QR cá nhân -->
+            <div>
+              <div class="qr-preview-card">
+                <img
+                  id="qr-live-preview-img"
+                  data-has-custom="{% if profile.qr_image %}1{% else %}0{% endif %}"
+                  data-custom-url="{% if profile.qr_image %}{{ profile.qr_image.url }}{% endif %}"
+                  src="{% if profile.qr_image %}{{ profile.qr_image.url }}{% else %}https://img.vietqr.io/image/{{ profile.bank_code|default:'MB' }}-{{ profile.bank_account|default:'00867738365' }}-compact2.png?amount=1500000&addInfo=Thanh%20toan%20P101%2008%2F2026%20HD-IV-00001&accountName={{ profile.bank_account_name|default:profile.full_name|urlencode }}{% endif %}"
+                  alt="Mã QR nhận tiền"
+                />
+                <span id="qr-mode-badge" class="qr-mode-badge">
+                  {% if profile.qr_image %}Đang dùng ảnh QR cá nhân{% else %}VietQR tự động{% endif %}
+                </span>
+              </div>
+
+              <div class="qr-upload-actions">
+                <input id="qr-file-input" type="file" name="qr_image" accept="image/*" style="display:none;" />
+                <button type="button" id="btn-trigger-qr" class="btn btn-outline btn-sm" style="width:100%;">
+                  <i data-lucide="qr-code"></i> Tải ảnh QR cá nhân lên
+                </button>
+                <button
+                  type="button"
+                  id="btn-remove-qr"
+                  class="btn btn-outline btn-sm"
+                  style="width:100%; color:#dc2626; {% if not profile.qr_image %}display:none;{% endif %}"
+                >
+                  <i data-lucide="trash-2"></i> Xóa ảnh QR cá nhân
+                </button>
+              </div>
+
+              <div id="qr-sample-caption" class="qr-sample-caption">
+                {% if profile.qr_image %}
+                  Ảnh QR cá nhân của bạn sẽ được in trực tiếp lên mọi hóa đơn gửi khách thuê.
+                {% else %}
+                  Nội dung mẫu: “Thanh toan P101 08/2026 HD-IV-00001” — số tiền mẫu 1.500.000 đ
+                {% endif %}
+              </div>
+            </div>
+          </div>
+        </div>
+      {% else %}
+        <div class="settings-card">
+          <h2>Thông tin tài khoản đăng nhập</h2>
+          <div class="field-group">
+            <label>Tên đăng nhập</label>
+            <input value="{{ user.username }}" disabled style="background:var(--surface-soft); color:var(--muted);" />
+          </div>
+          <div class="field-group">
+            <label>Vai trò hệ thống</label>
+            <input value="Người thuê phòng" disabled style="background:var(--surface-soft); color:var(--muted);" />
+          </div>
+          <p class="field-hint">
+            Khi bạn bấm <strong>Thuê phòng</strong>, các thông tin Họ tên, CCCD, Số điện thoại và Địa chỉ ở cột bên trái sẽ được tự động điền vào hợp đồng thuê phòng.
+          </p>
+        </div>
+      {% endif %}
+    </div>
+  </form>
+
+{% else %}
+  <!-- TAB 2: ĐỔI MẬT KHẨU -->
+  <div class="settings-card" style="max-width:520px;">
+    <h2>Đổi mật khẩu đăng nhập</h2>
+    <form method="post">
+      {% csrf_token %}
+      <input type="hidden" name="action" value="change_password" />
+
+      <div class="field-group">
+        <label>Mật khẩu hiện tại *</label>
+        <input type="password" name="old_password" placeholder="Nhập mật khẩu đang sử dụng" required />
+      </div>
+      <div class="field-group">
+        <label>Mật khẩu mới (tối thiểu 6 ký tự) *</label>
+        <input type="password" name="new_password" placeholder="Nhập mật khẩu mới" required />
+      </div>
+      <div class="field-group">
+        <label>Xác nhận mật khẩu mới *</label>
+        <input type="password" name="confirm_password" placeholder="Nhập lại mật khẩu mới" required />
+      </div>
+
+      <button type="submit" class="btn btn-primary">
+        <i data-lucide="key-round"></i> Cập nhật mật khẩu
+      </button>
+    </form>
+  </div>
+{% endif %}
+
+<script>
+document.addEventListener("DOMContentLoaded", () => {
+  // 1. Nút Tải logo lên & xem trước ngay lập tức
+  const logoInput = document.getElementById("logo-file-input");
+  const triggerLogoBtn = document.getElementById("btn-trigger-logo");
+  const logoPreviewBox = document.getElementById("logo-preview-box");
+
+  if (triggerLogoBtn && logoInput) {
+    triggerLogoBtn.addEventListener("click", () => logoInput.click());
+    logoInput.addEventListener("change", () => {
+      const file = logoInput.files && logoInput.files[0];
+      if (!file || !logoPreviewBox) return;
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        logoPreviewBox.innerHTML = `<img src="${e.target.result}" alt="Logo preview" />`;
+      };
+      reader.readAsDataURL(file);
+    });
+  }
+
+  // 2. Đổi màu chủ đề xem trước ngay trên toàn trang
+  const themeColors = {
+    blue: { primary: "#2563eb", hover: "#1d4ed8", light: "#eff6ff" },
+    purple: { primary: "#7c3aed", hover: "#6d28d9", light: "#f3e8ff" },
+    pink: { primary: "#e11d74", hover: "#be1260", light: "#fdf2f8" },
+    slate: { primary: "#0f172a", hover: "#1e293b", light: "#f1f5f9" }
+  };
+  document.querySelectorAll('input[name="theme_color"]').forEach((radio) => {
+    radio.addEventListener("change", () => {
+      const palette = themeColors[radio.value];
+      if (!palette) return;
+      document.documentElement.style.setProperty("--primary", palette.primary);
+      document.documentElement.style.setProperty("--primary-hover", palette.hover);
+      document.documentElement.style.setProperty("--primary-light", palette.light);
+    });
+  });
+
+  // 3. Upload ảnh QR cá nhân & xem trước trực tiếp
+  const qrFileInput = document.getElementById("qr-file-input");
+  const btnTriggerQr = document.getElementById("btn-trigger-qr");
+  const btnRemoveQr = document.getElementById("btn-remove-qr");
+  const inpRemoveQr = document.getElementById("inp-remove-qr");
+  const qrImg = document.getElementById("qr-live-preview-img");
+  const qrModeBadge = document.getElementById("qr-mode-badge");
+  const qrCaption = document.getElementById("qr-sample-caption");
+
+  const tplInput = document.getElementById("qr-template-input");
+  const bankSelect = document.getElementById("qr-bank-select");
+  const accInput = document.getElementById("qr-account-input");
+  const accNameInput = document.getElementById("qr-accname-input");
+  const businessInput = document.getElementById("inp-business-name");
+
+  const stripAccents = (str) =>
+    (str || "")
+      .replace(/đ/g, "d")
+      .replace(/Đ/g, "D")
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "");
+
+  const updateLiveQr = () => {
+    if (!qrImg) return;
+    if (qrImg.dataset.hasCustom === "1") {
+      if (qrModeBadge) qrModeBadge.textContent = "Đang dùng ảnh QR cá nhân";
+      if (qrCaption) {
+        qrCaption.textContent = "Ảnh QR cá nhân của bạn sẽ được in trực tiếp lên mọi hóa đơn gửi khách thuê.";
+      }
+      return;
+    }
+
+    if (qrModeBadge) qrModeBadge.textContent = "VietQR tự động";
+    const bank = (bankSelect?.value || "MB").trim() || "MB";
+    const acc = (accInput?.value || "00867738365").trim() || "00867738365";
+    const accName = (accNameInput?.value || "CHU NHA TRO").trim();
+    const building = (businessInput?.value || "QLPT").trim() || "QLPT";
+
+    const sampleContent = stripAccents(
+      (tplInput?.value || "Thanh toan {room} {month} {code}")
+        .replace(/\{room\}/g, "P101")
+        .replace(/\{month\}/g, "08/2026")
+        .replace(/\{building\}/g, building)
+        .replace(/\{code\}/g, "HD-IV-00001")
+        .replace(/\{tenant\}/g, "Nguyen Van An")
+    ).slice(0, 90);
+
+    if (qrCaption) {
+      qrCaption.textContent = `Nội dung mẫu: “${sampleContent}” — số tiền mẫu 1.500.000 đ`;
+    }
+    qrImg.src = `https://img.vietqr.io/image/${encodeURIComponent(bank)}-${encodeURIComponent(acc)}-compact2.png?amount=1500000&addInfo=${encodeURIComponent(sampleContent)}&accountName=${encodeURIComponent(accName)}`;
+  };
+
+  if (btnTriggerQr && qrFileInput) {
+    btnTriggerQr.addEventListener("click", () => qrFileInput.click());
+    qrFileInput.addEventListener("change", () => {
+      const file = qrFileInput.files && qrFileInput.files[0];
+      if (!file || !qrImg) return;
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        qrImg.src = e.target.result;
+        qrImg.dataset.hasCustom = "1";
+        if (inpRemoveQr) inpRemoveQr.value = "0";
+        if (btnRemoveQr) btnRemoveQr.style.display = "inline-flex";
+        updateLiveQr();
+      };
+      reader.readAsDataURL(file);
+    });
+  }
+
+  if (btnRemoveQr && qrImg) {
+    btnRemoveQr.addEventListener("click", () => {
+      if (qrFileInput) qrFileInput.value = "";
+      qrImg.dataset.hasCustom = "0";
+      if (inpRemoveQr) inpRemoveQr.value = "1";
+      btnRemoveQr.style.display = "none";
+      updateLiveQr();
+    });
+  }
+
+  // 4. Chèn biến {room}, {month}, {building}, {code}, {tenant}
+  document.querySelectorAll(".var-tag-btn").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      if (!tplInput) return;
+      const token = btn.dataset.token || "";
+      const start = tplInput.selectionStart ?? tplInput.value.length;
+      const end = tplInput.selectionEnd ?? tplInput.value.length;
+      const before = tplInput.value.slice(0, start);
+      const after = tplInput.value.slice(end);
+      const needsSpace = before.length > 0 && !before.endsWith(" ");
+      const insertText = (needsSpace ? " " : "") + token;
+      tplInput.value = before + insertText + after;
+      tplInput.focus();
+      const cursor = start + insertText.length;
+      tplInput.setSelectionRange(cursor, cursor);
+      updateLiveQr();
+    });
+  });
+
+  [bankSelect, accInput, accNameInput, tplInput, businessInput].forEach((el) => {
+    if (el) el.addEventListener("input", updateLiveQr);
+    if (el && el.tagName === "SELECT") el.addEventListener("change", updateLiveQr);
+  });
+  updateLiveQr();
+});
+</script>
+{% endblock %}

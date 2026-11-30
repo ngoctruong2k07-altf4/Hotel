@@ -1,0 +1,359 @@
+{% extends "phongtro/base.html" %}
+{% load vnd_filters %}
+{% block title %}Quản lý hợp đồng{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1>Quản lý hợp đồng thuê phòng</h1>
+    <p class="page-sub">Hiện có {{ contracts|length }} hợp đồng trong hệ thống</p>
+  </div>
+  <button id="toggle-add-contract" class="btn btn-primary" type="button">+ Tạo hợp đồng mới</button>
+</div>
+
+<div id="add-contract-panel" class="card collapsible-panel">
+  <h2>Tạo hợp đồng thuê phòng mới</h2>
+  {% if available_rooms and tenants %}
+    <form method="post" class="form-grid">
+      {% csrf_token %}
+      <div>
+        <label>Phòng trống *</label>
+        <select id="select-contract-room" name="room_id" required>
+          <option value="">-- Chọn phòng trống --</option>
+          {% for r in available_rooms %}
+            <option value="{{ r.id }}" data-price="{{ r.price }}">
+              Phòng {{ r.code }} ({{ r.price|vnd }}/tháng)
+            </option>
+          {% endfor %}
+        </select>
+      </div>
+      <div>
+        <label>Khách thuê *</label>
+        <select name="tenant_id" required>
+          <option value="">-- Chọn khách thuê --</option>
+          {% for t in tenants %}
+            <option value="{{ t.id }}">{{ t.full_name }} - {{ t.cccd }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div>
+        <label>Ngày bắt đầu *</label>
+        <input type="date" name="start_date" value="{{ today }}" required />
+      </div>
+      <div>
+        <label>Ngày kết thúc *</label>
+        <input type="date" name="end_date" required />
+      </div>
+      <div>
+        <label>Giá thuê/tháng (VNĐ) *</label>
+        <input id="input-contract-rent" type="number" name="monthly_rent" step="100000" min="500000" required />
+      </div>
+      <div>
+        <label>Tiền cọc (VNĐ)</label>
+        <input id="input-contract-deposit" type="number" name="deposit" value="0" step="100000" min="0" />
+      </div>
+      <div style="grid-column: span 2;">
+        <label>Ghi chú</label>
+        <input name="note" placeholder="VD: Đã nhận đủ cọc 1 tháng tiền phòng..." />
+      </div>
+      <div style="grid-column: 1 / -1; display:flex; justify-content:flex-end;">
+        <button class="btn btn-primary" type="submit">Lưu & Kích hoạt hợp đồng</button>
+      </div>
+    </form>
+  {% else %}
+    <p style="font-size:0.9rem; color:var(--muted);">
+      Cần có ít nhất 1 phòng <strong>Trống</strong> và 1 hồ sơ <strong>Khách thuê</strong> để lập hợp đồng mới.
+    </p>
+  {% endif %}
+</div>
+
+<div id="extend-contract-panel" class="card collapsible-panel" style="border-color:#93c5fd;">
+  <h2 id="extend-contract-title">Gia hạn hợp đồng</h2>
+  <form id="extend-contract-form" method="post" class="form-grid">
+    {% csrf_token %}
+    <div>
+      <label>Ngày kết thúc mới *</label>
+      <input id="extend-end-date" type="date" name="end_date" required />
+    </div>
+    <div>
+      <label>Giá thuê mới (VNĐ/tháng)</label>
+      <input id="extend-monthly-rent" type="number" name="monthly_rent" step="100000" min="500000" required />
+    </div>
+    <div style="grid-column: span 2;">
+      <label>Ghi chú gia hạn</label>
+      <input id="extend-note" name="note" placeholder="VD: Gia hạn thêm 6 tháng..." />
+    </div>
+    <div style="grid-column: 1 / -1; display:flex; justify-content:flex-end; gap:8px;">
+      <button type="button" id="btn-cancel-extend" class="btn btn-outline">Hủy</button>
+      <button type="submit" class="btn btn-primary">Lưu gia hạn</button>
+    </div>
+  </form>
+</div>
+
+{% if pending_checkouts %}
+<div class="card" style="border-color:#fcd34d; background:#fffbeb;">
+  <h2 style="color:#92400e;">Yêu cầu trả phòng & Quyết toán tiền cọc ({{ pending_checkouts|length }})</h2>
+  <div class="table-wrap" style="background:#fff; border-radius:10px; border:1px solid var(--border);">
+    <table>
+      <thead>
+        <tr>
+          <th>Phòng / Khách thuê</th>
+          <th>Ngày trả dự kiến</th>
+          <th>Tiền cọc & Công nợ</th>
+          <th style="min-width:320px;">Quyết toán cọc & Phản hồi</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for req in pending_checkouts %}
+        <tr>
+          <td>
+            <div><strong>Phòng {{ req.contract.room.code }}</strong> — {{ req.contract.tenant.full_name }}</div>
+            <div style="font-size:0.82rem; color:var(--muted);">SĐT: {{ req.contract.tenant.phone }} • Gửi: {{ req.created_at|date:"d/m/Y" }}</div>
+            {% if req.reason %}
+              <div style="font-size:0.82rem; color:var(--text-secondary); margin-top:2px;">Lý do: <em>{{ req.reason }}</em></div>
+            {% endif %}
+          </td>
+          <td><strong style="color:#b45309;">{{ req.desired_date|date:"d/m/Y" }}</strong></td>
+          <td style="font-size:0.85rem;">
+            <div>Cọc đã thu: <strong>{{ req.contract.deposit|vnd }}</strong></div>
+            <div>Hóa đơn nợ: <strong style="color:#dc2626;">{{ req.contract.unpaid_invoices_total|vnd }}</strong></div>
+          </td>
+          <td>
+            <form method="post" action="{% url 'phongtro:checkout_handle' req.id %}" style="display:flex; flex-direction:column; gap:6px;">
+              {% csrf_token %}
+              <div style="display:flex; gap:6px; align-items:center;">
+                <label style="margin:0; font-size:0.78rem; white-space:nowrap;">Khấu trừ (đ):</label>
+                <input
+                  type="number"
+                  name="deduction_amount"
+                  class="js-deduction-input"
+                  data-deposit="{{ req.contract.deposit }}"
+                  data-target="refund-preview-{{ req.id }}"
+                  value="{{ req.contract.unpaid_invoices_total }}"
+                  min="0"
+                  step="10000"
+                  style="padding:4px 8px; font-size:0.82rem;"
+                />
+              </div>
+              <div style="font-size:0.8rem; color:var(--success); font-weight:600;">
+                Hoàn trả cọc: <span id="refund-preview-{{ req.id }}">{{ req.contract.deposit|vnd }}</span>
+              </div>
+              <input name="landlord_note" placeholder="Ghi chú quyết toán / phản hồi..." style="padding:5px 8px; font-size:0.82rem;" />
+              <div class="actions">
+                <button class="btn btn-primary btn-sm" type="submit" name="action" value="approve" onclick="return confirm('Duyệt trả phòng {{ req.contract.room.code }}, quyết toán cọc và mở lại phòng Trống?');">
+                  Duyệt & Hoàn cọc
+                </button>
+                <button class="btn btn-danger btn-sm" type="submit" name="action" value="reject" onclick="return confirm('Từ chối yêu cầu trả phòng {{ req.contract.room.code }}?');">
+                  Từ chối
+                </button>
+              </div>
+            </form>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endif %}
+
+<div class="card" style="padding:0; overflow:hidden;">
+  {% if contracts %}
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Phòng</th>
+            <th>Người đại diện & Ở ghép</th>
+            <th>Thời hạn</th>
+            <th>Giá thuê / Cọc</th>
+            <th>Trạng thái</th>
+            <th>Thao tác</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for c in contracts %}
+          <tr>
+            <td><strong>{{ c.room.code }}</strong></td>
+            <td>
+              <div><strong>{{ c.tenant.full_name }}</strong> <small style="color:var(--muted);">({{ c.tenant.phone }})</small></div>
+              <div style="font-size:0.8rem; color:var(--text-secondary); margin-top:2px;">
+                Sức chứa: <strong>{{ c.total_occupants }}/{{ c.room.max_occupants }}</strong> người
+                {% if c.roommates.all %}
+                  • Ở ghép:
+                  {% for rm in c.roommates.all %}
+                    <span>{{ rm.full_name }}{% if not forloop.last %}, {% endif %}</span>
+                  {% endfor %}
+                {% endif %}
+              </div>
+            </td>
+            <td>{{ c.start_date|date:"d/m/Y" }} → {{ c.end_date|date:"d/m/Y" }}</td>
+            <td>
+              <div><strong>{{ c.monthly_rent|vnd }}</strong>/th</div>
+              <div style="font-size:0.8rem; color:var(--muted);">Cọc: {{ c.deposit|vnd }}</div>
+            </td>
+            <td>
+              {% if c.status == 'Hiệu lực' %}
+                <span class="badge badge-green">Hiệu lực</span>
+                {% if c.pending_checkout %}
+                  <div style="margin-top:4px;">
+                    <span class="badge badge-amber">Xin trả: {{ c.pending_checkout.desired_date|date:"d/m/Y" }}</span>
+                  </div>
+                {% endif %}
+              {% else %}
+                <span class="badge badge-gray">Đã thanh lý</span>
+              {% endif %}
+            </td>
+            <td>
+              <div class="actions" style="flex-wrap:wrap;">
+                <a class="btn btn-outline btn-sm" href="{% url 'phongtro:contract_print' c.id %}" target="_blank">In HĐ</a>
+                {% if c.status == 'Hiệu lực' %}
+                  <button type="button" class="btn btn-outline btn-sm js-toggle-roommates" data-target="roommates-row-{{ c.id }}">
+                    Ở ghép ({{ c.roommates.count }})
+                  </button>
+                  <button
+                    type="button"
+                    class="btn btn-outline btn-sm js-extend-contract"
+                    data-url="{% url 'phongtro:contract_extend' c.id %}"
+                    data-room="{{ c.room.code }}"
+                    data-end="{{ c.end_date|date:'Y-m-d' }}"
+                    data-rent="{{ c.monthly_rent }}"
+                    data-note="{{ c.note }}"
+                  >
+                    Gia hạn
+                  </button>
+                  <form method="post" action="{% url 'phongtro:contract_terminate' c.id %}" onsubmit="return confirm('Thanh lý hợp đồng phòng {{ c.room.code }} và chuyển phòng về Trống?');">
+                    {% csrf_token %}
+                    <button class="btn btn-danger btn-sm" type="submit">Thanh lý</button>
+                  </form>
+                {% endif %}
+              </div>
+            </td>
+          </tr>
+
+          {% if c.status == 'Hiệu lực' %}
+          <tr id="roommates-row-{{ c.id }}" style="display:none; background:var(--surface-soft);">
+            <td colspan="6" style="padding:14px 18px;">
+              <div style="font-weight:600; font-size:0.9rem; margin-bottom:8px;">
+                Danh sách người ở ghép — Phòng {{ c.room.code }} ({{ c.total_occupants }}/{{ c.room.max_occupants }} người)
+              </div>
+
+              {% if c.roommates.all %}
+                <div style="display:flex; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
+                  {% for rm in c.roommates.all %}
+                    <div style="display:inline-flex; align-items:center; gap:8px; background:#fff; border:1px solid var(--border); padding:6px 10px; border-radius:8px; font-size:0.83rem;">
+                      <span>
+                        <strong>{{ rm.full_name }}</strong>
+                        {% if rm.cccd %} • CCCD: {{ rm.cccd }}{% endif %}
+                        {% if rm.phone %} • {{ rm.phone }}{% endif %}
+                        ({{ rm.relationship }})
+                      </span>
+                      <form method="post" action="{% url 'phongtro:roommate_delete' rm.id %}" onsubmit="return confirm('Xóa {{ rm.full_name }} khỏi phòng {{ c.room.code }}?');">
+                        {% csrf_token %}
+                        <button type="submit" class="btn btn-danger btn-sm" style="padding:2px 7px; font-size:0.75rem;">&times;</button>
+                      </form>
+                    </div>
+                  {% endfor %}
+                </div>
+              {% endif %}
+
+              {% if c.total_occupants < c.room.max_occupants %}
+                <form method="post" action="{% url 'phongtro:roommate_add' c.id %}" class="actions" style="flex-wrap:wrap;">
+                  {% csrf_token %}
+                  <input name="full_name" placeholder="Họ tên người ở ghép *" required style="max-width:190px; padding:6px 10px; background:#fff;" />
+                  <input name="cccd" placeholder="Số CCCD" style="max-width:150px; padding:6px 10px; background:#fff;" />
+                  <input name="phone" placeholder="Số điện thoại" style="max-width:140px; padding:6px 10px; background:#fff;" />
+                  <input name="relationship" placeholder="Quan hệ (VD: Bạn cùng phòng)" style="max-width:180px; padding:6px 10px; background:#fff;" />
+                  <button type="submit" class="btn btn-primary btn-sm">+ Thêm người ở ghép</button>
+                </form>
+              {% else %}
+                <div style="font-size:0.82rem; color:#b45309;">Phòng đã đủ số người tối đa ({{ c.room.max_occupants }} người).</div>
+              {% endif %}
+            </td>
+          </tr>
+          {% endif %}
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <div class="empty-state">
+      <p style="font-weight:600; color:var(--text); margin-bottom:4px;">Chưa có hợp đồng nào</p>
+      <p style="font-size:0.88rem;">Bấm <strong>+ Tạo hợp đồng mới</strong> để lập hợp đồng cho phòng trống.</p>
+    </div>
+  {% endif %}
+</div>
+
+<script>
+document.addEventListener("DOMContentLoaded", () => {
+  const toggleBtn = document.getElementById("toggle-add-contract");
+  const panel = document.getElementById("add-contract-panel");
+  if (toggleBtn && panel) {
+    toggleBtn.addEventListener("click", () => panel.classList.toggle("open"));
+  }
+
+  const roomSelect = document.getElementById("select-contract-room");
+  const rentInput = document.getElementById("input-contract-rent");
+  const depositInput = document.getElementById("input-contract-deposit");
+  if (roomSelect && rentInput) {
+    roomSelect.addEventListener("change", () => {
+      const opt = roomSelect.options[roomSelect.selectedIndex];
+      const price = opt ? opt.getAttribute("data-price") : "";
+      if (price) {
+        rentInput.value = price;
+        if (depositInput && Number(depositInput.value) === 0) {
+          depositInput.value = price;
+        }
+      }
+    });
+  }
+
+  // Gia hạn hợp đồng
+  const extendPanel = document.getElementById("extend-contract-panel");
+  const extendForm = document.getElementById("extend-contract-form");
+  const extendTitle = document.getElementById("extend-contract-title");
+  const cancelExtendBtn = document.getElementById("btn-cancel-extend");
+
+  document.querySelectorAll(".js-extend-contract").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      extendForm.action = btn.dataset.url;
+      extendTitle.textContent = `Gia hạn hợp đồng phòng ${btn.dataset.room}`;
+      document.getElementById("extend-end-date").value = btn.dataset.end || "";
+      document.getElementById("extend-monthly-rent").value = btn.dataset.rent || "";
+      document.getElementById("extend-note").value = btn.dataset.note || "";
+      extendPanel.classList.add("open");
+      extendPanel.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    });
+  });
+
+  if (cancelExtendBtn && extendPanel) {
+    cancelExtendBtn.addEventListener("click", () => extendPanel.classList.remove("open"));
+  }
+
+  // Mở/đóng danh sách ở ghép
+  document.querySelectorAll(".js-toggle-roommates").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const row = document.getElementById(btn.dataset.target);
+      if (row) {
+        row.style.display = row.style.display === "none" ? "table-row" : "none";
+      }
+    });
+  });
+
+  // Tính tự động tiền hoàn trả cọc
+  const updateRefundPreview = (input) => {
+    const deposit = Number(input.dataset.deposit || 0);
+    const deduction = Math.max(0, Number(input.value || 0));
+    const refund = Math.max(0, deposit - deduction);
+    const targetEl = document.getElementById(input.dataset.target);
+    if (targetEl) {
+      targetEl.textContent = `${refund.toLocaleString("vi-VN")} đ`;
+    }
+  };
+
+  document.querySelectorAll(".js-deduction-input").forEach((input) => {
+    updateRefundPreview(input);
+    input.addEventListener("input", () => updateRefundPreview(input));
+  });
+});
+</script>
+{% endblock %}

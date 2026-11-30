@@ -1,0 +1,572 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>{% block title %}Quản Lý Phòng Trọ{% endblock %}</title>
+  <link rel="stylesheet" href="{% static 'phongtro/css/style.css' %}" />
+  <style>
+    /* Đồng bộ 1 màu chủ đạo toàn hệ thống */
+    :root {
+      --primary: #2563eb;
+      --primary-hover: #1d4ed8;
+      --primary-light: #eff6ff;
+    }
+    {% if user.is_authenticated and user.profile.theme_color == 'purple' %}
+      :root { --primary: #7c3aed; --primary-hover: #6d28d9; --primary-light: #f3e8ff; }
+    {% elif user.is_authenticated and user.profile.theme_color == 'pink' %}
+      :root { --primary: #e11d74; --primary-hover: #be1260; --primary-light: #fdf2f8; }
+    {% elif user.is_authenticated and user.profile.theme_color == 'slate' %}
+      :root { --primary: #0f172a; --primary-hover: #1e293b; --primary-light: #f1f5f9; }
+    {% endif %}
+
+    /* Áp dụng thống nhất cho toàn bộ nút, menu active, avatar, focus */
+    .btn-primary {
+      background: var(--primary) !important;
+      border-color: var(--primary) !important;
+      color: #ffffff !important;
+    }
+    .btn-primary:hover {
+      background: var(--primary-hover) !important;
+      border-color: var(--primary-hover) !important;
+    }
+    .nav-link.active {
+      background: var(--primary-light) !important;
+      color: var(--primary) !important;
+    }
+    .nav-link.active svg {
+      color: var(--primary) !important;
+    }
+    .brand-icon {
+      background: var(--primary) !important;
+    }
+    .brand-text span {
+      color: var(--primary) !important;
+    }
+    .user-avatar {
+      background: var(--primary-light) !important;
+      color: var(--primary) !important;
+    }
+    input:focus, select:focus, textarea:focus {
+      border-color: var(--primary) !important;
+      box-shadow: 0 0 0 3px var(--primary-light) !important;
+    }
+
+    .card {
+      transition: box-shadow 0.2s ease, border-color 0.2s ease;
+    }
+    .room-card {
+      transition: transform 0.22s ease, box-shadow 0.22s ease, border-color 0.22s ease;
+    }
+    .room-card:hover {
+      transform: translateY(-4px);
+      box-shadow: 0 12px 26px rgba(15, 23, 42, 0.09);
+      border-color: #cbd5e1;
+    }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      transition: transform 0.12s ease, box-shadow 0.18s ease, background-color 0.18s ease;
+    }
+    .btn:active {
+      transform: scale(0.98);
+    }
+    .btn svg, .lucide {
+      width: 15px;
+      height: 15px;
+      flex-shrink: 0;
+    }
+    .btn-sm svg {
+      width: 13px;
+      height: 13px;
+    }
+
+    /* Thanh tiến độ trên Dashboard */
+    .progress-track {
+      width: 100%;
+      height: 7px;
+      background: #e2e8f0;
+      border-radius: 999px;
+      overflow: hidden;
+      margin: 8px 0 6px;
+    }
+    .progress-fill {
+      height: 100%;
+      border-radius: 999px;
+      transition: width 0.5s ease;
+    }
+
+    /* Tag tiện nghi phòng */
+    .amenity-tags {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+      margin-top: 2px;
+    }
+    .amenity-tag {
+      font-size: 0.75rem;
+      font-weight: 500;
+      color: #475569;
+      background: #f1f5f9;
+      border: 1px solid #e2e8f0;
+      padding: 2px 8px;
+      border-radius: 999px;
+    }
+
+    /* Toast thông báo nổi góc phải */
+    .toast-stack {
+      position: fixed;
+      top: 18px;
+      right: 20px;
+      z-index: 9999;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      width: 360px;
+      pointer-events: none;
+    }
+    .toast-item {
+      pointer-events: auto;
+      background: #ffffff;
+      border: 1px solid #e2e8f0;
+      border-left: 4px solid var(--primary);
+      border-radius: 12px;
+      box-shadow: 0 12px 28px rgba(15, 23, 42, 0.14);
+      padding: 12px 14px;
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      position: relative;
+      overflow: hidden;
+      animation: toastSlideIn 0.25s ease forwards;
+    }
+    .toast-item.toast-success { border-left-color: #16a34a; }
+    .toast-item.toast-error { border-left-color: #dc2626; }
+    .toast-item.toast-warning { border-left-color: #f59e0b; }
+    .toast-icon {
+      width: 22px;
+      height: 22px;
+      border-radius: 999px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      margin-top: 1px;
+      background: var(--primary-light);
+      color: var(--primary);
+    }
+    .toast-success .toast-icon { background: #dcfce7; color: #16a34a; }
+    .toast-error .toast-icon { background: #fee2e2; color: #dc2626; }
+    .toast-warning .toast-icon { background: #fef3c7; color: #d97706; }
+    .toast-body {
+      flex: 1;
+      font-size: 0.87rem;
+      font-weight: 500;
+      color: #0f172a;
+      line-height: 1.45;
+    }
+    .toast-close {
+      background: transparent;
+      border: none;
+      color: #94a3b8;
+      font-size: 18px;
+      line-height: 1;
+      cursor: pointer;
+      padding: 0 2px;
+    }
+    .toast-close:hover { color: #0f172a; }
+    .toast-bar {
+      position: absolute;
+      bottom: 0;
+      left: 0;
+      height: 3px;
+      width: 100%;
+      background: var(--primary-light);
+      animation: toastTimer 4s linear forwards;
+    }
+    .toast-success .toast-bar { background: rgba(22, 163, 74, 0.35); }
+    .toast-error .toast-bar { background: rgba(220, 38, 38, 0.35); }
+    .toast-warning .toast-bar { background: rgba(245, 158, 11, 0.35); }
+
+    @keyframes toastSlideIn {
+      from { opacity: 0; transform: translateX(24px); }
+      to { opacity: 1; transform: translateX(0); }
+    }
+    @keyframes toastTimer {
+      from { width: 100%; }
+      to { width: 0%; }
+    }
+
+    /* Custom Modal */
+    .ui-modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.52);
+      backdrop-filter: blur(2px);
+      z-index: 9998;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+    .ui-modal-backdrop.open {
+      display: flex;
+      animation: modalFadeIn 0.16s ease;
+    }
+    .ui-modal-box {
+      background: #ffffff;
+      border-radius: 14px;
+      border: 1px solid #e2e8f0;
+      box-shadow: 0 20px 45px rgba(15, 23, 42, 0.22);
+      width: 100%;
+      max-width: 430px;
+      padding: 22px;
+    }
+    .ui-modal-header {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 10px;
+    }
+    .ui-modal-badge {
+      width: 38px;
+      height: 38px;
+      border-radius: 10px;
+      background: #fee2e2;
+      color: #dc2626;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+    .ui-modal-badge.info {
+      background: var(--primary-light);
+      color: var(--primary);
+    }
+    .ui-modal-title {
+      font-size: 1.04rem;
+      font-weight: 700;
+      color: #0f172a;
+      margin: 0;
+    }
+    .ui-modal-msg {
+      font-size: 0.9rem;
+      color: #475569;
+      line-height: 1.55;
+      margin-bottom: 18px;
+    }
+    .ui-modal-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+    }
+    @keyframes modalFadeIn {
+      from { opacity: 0; }
+      to { opacity: 1; }
+    }
+  </style>
+</head>
+<body>
+  <!-- Toast thông báo nổi -->
+  {% if messages %}
+    <div id="toast-stack" class="toast-stack">
+      {% for message in messages %}
+        <div class="toast-item toast-{{ message.tags|default:'info' }}">
+          <div class="toast-icon">
+            {% if 'success' in message.tags %}
+              <i data-lucide="check"></i>
+            {% elif 'error' in message.tags %}
+              <i data-lucide="alert-circle"></i>
+            {% elif 'warning' in message.tags %}
+              <i data-lucide="alert-triangle"></i>
+            {% else %}
+              <i data-lucide="info"></i>
+            {% endif %}
+          </div>
+          <div class="toast-body">{{ message }}</div>
+          <button type="button" class="toast-close" aria-label="Đóng">&times;</button>
+          <div class="toast-bar"></div>
+        </div>
+      {% endfor %}
+    </div>
+  {% endif %}
+
+  <!-- Modal xác nhận hành động -->
+  <div id="ui-confirm-modal" class="ui-modal-backdrop" role="dialog" aria-modal="true">
+    <div class="ui-modal-box">
+      <div class="ui-modal-header">
+        <div id="ui-confirm-badge" class="ui-modal-badge">
+          <i data-lucide="alert-triangle"></i>
+        </div>
+        <h3 id="ui-confirm-title" class="ui-modal-title">Xác nhận thao tác</h3>
+      </div>
+      <div id="ui-confirm-message" class="ui-modal-msg">Bạn có chắc chắn muốn thực hiện thao tác này?</div>
+      <div class="ui-modal-actions">
+        <button id="ui-confirm-cancel" type="button" class="btn btn-outline">Hủy bỏ</button>
+        <button id="ui-confirm-ok" type="button" class="btn btn-danger">Xác nhận</button>
+      </div>
+    </div>
+  </div>
+
+  {% if active_nav == 'login' or active_nav == 'register' %}
+    <div class="auth-wrapper">
+      {% block auth_content %}{% endblock %}
+    </div>
+  {% else %}
+    <div class="mobile-topbar">
+      <strong>QL Phòng Trọ</strong>
+      <button id="mobile-menu-btn" class="btn btn-outline btn-sm" type="button">Menu</button>
+    </div>
+
+    <div class="layout">
+      <aside id="app-sidebar" class="sidebar">
+        <a href="{% url 'phongtro:rooms' %}" class="brand">
+          {% if user.is_authenticated and user.profile.logo %}
+            <img src="{{ user.profile.logo.url }}" alt="Logo" style="width:36px; height:36px; border-radius:9px; object-fit:cover; border:1px solid var(--border);" />
+          {% else %}
+            <div class="brand-icon">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M3 10.5L12 3l9 7.5"></path>
+                <path d="M5 9.5V20h14V9.5"></path>
+                <path d="M9 20v-6h6v6"></path>
+              </svg>
+            </div>
+          {% endif %}
+          <div class="brand-text">
+            {% if user.is_authenticated and user.profile.business_name %}
+              {{ user.profile.business_name }}
+              <small>Hệ thống quản lý</small>
+            {% else %}
+              QL <span>Phòng Trọ</span>
+              <small>Hệ thống quản lý</small>
+            {% endif %}
+          </div>
+        </a>
+
+        {% if user.is_authenticated %}
+        <a href="{% url 'phongtro:profile' %}" class="user-box" title="Chỉnh sửa thông tin cá nhân">
+          <div class="user-avatar">
+            {{ user.profile.full_name|default:user.username|slice:":1"|upper }}
+          </div>
+          <div style="min-width:0;">
+            <div class="user-name">{{ user.profile.full_name|default:user.username }}</div>
+            <div class="user-role">
+              {% if user.is_superuser or user.profile.role == 'landlord' %}
+                Chủ trọ
+              {% else %}
+                Người thuê
+              {% endif %}
+            </div>
+          </div>
+        </a>
+        {% endif %}
+
+        <div class="nav-section-label">Điều hướng</div>
+        <nav>
+          {% if user.is_authenticated %}
+            {% if user.is_superuser or user.profile.role == 'landlord' %}
+              <a class="nav-link {% if active_nav == 'dashboard' %}active{% endif %}" href="{% url 'phongtro:dashboard' %}">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+                Tổng quan
+              </a>
+            {% endif %}
+          {% endif %}
+
+          <a class="nav-link {% if active_nav == 'rooms' %}active{% endif %}" href="{% url 'phongtro:rooms' %}">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 9.5L12 3l9 6.5V20a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9.5z"/></svg>
+            {% if user.is_superuser or user.profile.role == 'landlord' %}Phòng trọ{% else %}Phòng trống{% endif %}
+          </a>
+
+          {% if user.is_authenticated %}
+            {% if user.is_superuser or user.profile.role == 'landlord' %}
+              <a class="nav-link {% if active_nav == 'tenants' %}active{% endif %}" href="{% url 'phongtro:tenants' %}">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+                Khách thuê
+              </a>
+              <a class="nav-link {% if active_nav == 'contracts' %}active{% endif %}" href="{% url 'phongtro:contracts' %}">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="13" y2="17"/></svg>
+                Hợp đồng
+              </a>
+              <a class="nav-link {% if active_nav == 'invoices' %}active{% endif %}" href="{% url 'phongtro:invoices' %}">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="5" width="20" height="14" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/></svg>
+                Hóa đơn & Điện nước
+              </a>
+              <a class="nav-link {% if active_nav == 'maintenance' %}active{% endif %}" href="{% url 'phongtro:maintenance' %}">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>
+                Sự cố & Sửa chữa
+              </a>
+            {% else %}
+              <a class="nav-link {% if active_nav == 'my_rental' %}active{% endif %}" href="{% url 'phongtro:my_rental' %}">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="13" y2="17"/></svg>
+                Phòng của tôi
+              </a>
+            {% endif %}
+
+            <a class="nav-link {% if active_nav == 'profile' %}active{% endif %}" href="{% url 'phongtro:profile' %}">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+              Thông tin cá nhân
+            </a>
+          {% endif %}
+        </nav>
+
+        <div class="sidebar-footer">
+          {% if user.is_authenticated %}
+            {% if user.is_superuser %}
+              <a class="nav-link" href="/admin/" target="_blank">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l-.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+                Django Admin
+              </a>
+            {% endif %}
+            <form method="post" action="{% url 'phongtro:logout' %}">
+              {% csrf_token %}
+              <button type="submit" class="btn btn-outline" style="width:100%;">
+                <i data-lucide="log-out"></i> Đăng xuất
+              </button>
+            </form>
+          {% else %}
+            <a class="btn btn-primary" href="{% url 'phongtro:login' %}" style="width:100%;">
+              <i data-lucide="log-in"></i> Đăng nhập
+            </a>
+            <a class="btn btn-outline" href="{% url 'phongtro:register' %}" style="width:100%;">Tạo tài khoản</a>
+          {% endif %}
+        </div>
+      </aside>
+
+      <main class="main">
+        {% block content %}{% endblock %}
+      </main>
+    </div>
+  {% endif %}
+
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <script src="{% static 'phongtro/js/main.js' %}"></script>
+  <script>
+  document.addEventListener("DOMContentLoaded", () => {
+    if (window.lucide) {
+      lucide.createIcons();
+    }
+
+    // Tự động đóng Toast thông báo sau 4 giây
+    document.querySelectorAll(".toast-item").forEach((toast) => {
+      const dismiss = () => {
+        toast.style.transition = "opacity 0.25s ease, transform 0.25s ease";
+        toast.style.opacity = "0";
+        toast.style.transform = "translateX(20px)";
+        setTimeout(() => toast.remove(), 260);
+      };
+      const timer = setTimeout(dismiss, 4000);
+      const closeBtn = toast.querySelector(".toast-close");
+      if (closeBtn) {
+        closeBtn.addEventListener("click", () => {
+          clearTimeout(timer);
+          dismiss();
+        });
+      }
+    });
+
+    // Nâng cấp confirm() trình duyệt thành Custom Modal
+    const confirmRegex = /confirm\(\s*(['"`])([\s\S]*?)\1\s*\)/;
+    document.querySelectorAll("form[onsubmit]").forEach((form) => {
+      const raw = form.getAttribute("onsubmit") || "";
+      const match = raw.match(confirmRegex);
+      if (match) {
+        form.dataset.confirm = match[2];
+        form.removeAttribute("onsubmit");
+      }
+    });
+    document.querySelectorAll("[onclick]").forEach((el) => {
+      const raw = el.getAttribute("onclick") || "";
+      const match = raw.match(confirmRegex);
+      if (match) {
+        el.dataset.confirm = match[2];
+        el.removeAttribute("onclick");
+      }
+    });
+
+    const modal = document.getElementById("ui-confirm-modal");
+    const modalMsg = document.getElementById("ui-confirm-message");
+    const modalOk = document.getElementById("ui-confirm-ok");
+    const modalCancel = document.getElementById("ui-confirm-cancel");
+    const modalBadge = document.getElementById("ui-confirm-badge");
+
+    let pendingAction = null;
+
+    const openConfirmModal = (message, onConfirm) => {
+      if (!modal) {
+        if (window.confirm(message)) onConfirm();
+        return;
+      }
+      modalMsg.textContent = message;
+      const isDanger = /xóa|hủy|thanh lý|từ chối/i.test(message);
+      modalOk.className = isDanger ? "btn btn-danger" : "btn btn-primary";
+      modalBadge.className = isDanger ? "ui-modal-badge" : "ui-modal-badge info";
+      pendingAction = onConfirm;
+      modal.classList.add("open");
+    };
+
+    const closeConfirmModal = () => {
+      if (modal) modal.classList.remove("open");
+      pendingAction = null;
+    };
+
+    if (modalCancel) modalCancel.addEventListener("click", closeConfirmModal);
+    if (modal) {
+      modal.addEventListener("click", (e) => {
+        if (e.target === modal) closeConfirmModal();
+      });
+    }
+    if (modalOk) {
+      modalOk.addEventListener("click", () => {
+        const fn = pendingAction;
+        closeConfirmModal();
+        if (typeof fn === "function") fn();
+      });
+    }
+
+    document.addEventListener("click", (e) => {
+      const trigger = e.target.closest("[data-confirm]");
+      if (!trigger || trigger.tagName === "FORM") return;
+
+      e.preventDefault();
+      const msg = trigger.dataset.confirm;
+      openConfirmModal(msg, () => {
+        if (trigger.form) {
+          trigger.form.dataset.bypassConfirm = "1";
+          if (trigger.form.requestSubmit) {
+            trigger.form.requestSubmit(trigger);
+          } else {
+            trigger.form.submit();
+          }
+        } else if (trigger.href) {
+          window.location.href = trigger.href;
+        }
+      });
+    });
+
+    document.addEventListener("submit", (e) => {
+      const form = e.target;
+      if (form.dataset.bypassConfirm === "1") {
+        delete form.dataset.bypassConfirm;
+        return;
+      }
+      const submitter = e.submitter;
+      const msg = (submitter && submitter.dataset.confirm) || form.dataset.confirm;
+      if (!msg) return;
+
+      e.preventDefault();
+      openConfirmModal(msg, () => {
+        form.dataset.bypassConfirm = "1";
+        if (form.requestSubmit) {
+          form.requestSubmit(submitter || undefined);
+        } else {
+          form.submit();
+        }
+      });
+    });
+  });
+  </script>
+</body>
+</html>

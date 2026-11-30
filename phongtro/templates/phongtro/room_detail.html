@@ -1,0 +1,480 @@
+{% extends "phongtro/base.html" %}
+{% load vnd_filters %}
+{% block title %}Phòng {{ room.code }} - Chi tiết{% endblock %}
+{% block content %}
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+<style>
+  .map-price-pin {
+    background: #2563eb;
+    color: #fff;
+    font-family: 'Inter', system-ui, sans-serif;
+    font-size: 11px;
+    font-weight: 700;
+    padding: 4px 10px;
+    border-radius: 999px;
+    border: 2px solid #fff;
+    box-shadow: 0 3px 10px rgba(15, 23, 42, 0.25);
+    white-space: nowrap;
+  }
+  .geo-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 10px;
+    padding: 10px 14px;
+    background: var(--surface-soft);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+  }
+  .geo-status { font-size: 0.83rem; color: var(--muted); font-weight: 500; }
+  .geo-status.pinned { color: var(--success); font-weight: 600; }
+</style>
+
+<div class="page-header">
+  <div>
+    <h1>Phòng {{ room.code }}</h1>
+    <p class="page-sub">
+      {% if room.district %}{{ room.district }} • {% endif %}Tầng {{ room.floor }} • {{ room.area }} m² • Tối đa {{ room.max_occupants }} người
+    </p>
+  </div>
+  <div class="actions">
+    {% if can_manage %}
+      <button id="toggle-edit-room" class="btn btn-primary" type="button">
+        {% if request.GET.edit == '1' %}Đóng chỉnh sửa{% else %}Chỉnh sửa phòng{% endif %}
+      </button>
+    {% elif room.status == 'Trống' %}
+      {% if user.is_authenticated %}
+        <button id="toggle-rent-room" class="btn btn-primary" type="button">
+          {% if request.GET.rent == '1' %}Đóng đăng ký{% else %}Thuê phòng này{% endif %}
+        </button>
+      {% else %}
+        <a class="btn btn-primary" href="{% url 'phongtro:login' %}">Đăng nhập để thuê phòng</a>
+      {% endif %}
+    {% endif %}
+    <a class="btn btn-outline" href="{% url 'phongtro:rooms' %}">← Danh sách phòng</a>
+  </div>
+</div>
+
+{% if not can_manage and room.status == 'Trống' and user.is_authenticated %}
+<div id="rent-room-panel" class="card collapsible-panel {% if request.GET.rent == '1' %}open{% endif %}">
+  <h2>Đăng ký thuê phòng {{ room.code }}</h2>
+  <p style="font-size:0.86rem; color:var(--muted); margin-bottom:14px;">
+    Giá thuê: <strong>{{ room.price|vnd }}/tháng</strong> • Tiền cọc (1 tháng): <strong>{{ room.price|vnd }}</strong>
+  </p>
+  <form method="post" action="{% url 'phongtro:room_rent' room.id %}" class="form-grid">
+    {% csrf_token %}
+    <div>
+      <label>Họ và tên người thuê *</label>
+      <input name="full_name" value="{{ tenant_profile.full_name|default:user.profile.full_name }}" required placeholder="VD: Nguyễn Văn A" />
+    </div>
+    <div>
+      <label>Số CCCD / CMND *</label>
+      <input name="cccd" value="{{ tenant_profile.cccd|default:'' }}" required placeholder="Nhập 12 số CCCD" />
+    </div>
+    <div>
+      <label>Số điện thoại *</label>
+      <input name="phone" value="{{ tenant_profile.phone|default:user.profile.phone }}" required placeholder="VD: 0905123456" />
+    </div>
+    <div>
+      <label>Quê quán</label>
+      <input name="hometown" value="{{ tenant_profile.hometown|default:'' }}" placeholder="VD: Đà Nẵng" />
+    </div>
+    <div>
+      <label>Ngày sinh</label>
+      <input type="date" name="dob" value="{% if tenant_profile.dob %}{{ tenant_profile.dob|date:'Y-m-d' }}{% endif %}" />
+    </div>
+    <div>
+      <label>Ngày bắt đầu thuê *</label>
+      <input type="date" name="start_date" value="{{ today }}" required />
+    </div>
+    <div>
+      <label>Ngày kết thúc dự kiến *</label>
+      <input type="date" name="end_date" value="{{ default_end_date }}" required />
+    </div>
+    <div>
+      <label>Ghi chú cho chủ trọ</label>
+      <input name="note" placeholder="VD: Chuyển vào ở đầu tháng..." />
+    </div>
+    <div style="grid-column: 1 / -1; display:flex; justify-content:flex-end; gap:8px;">
+      <button type="button" id="btn-cancel-rent" class="btn btn-outline">Hủy</button>
+      <button class="btn btn-primary" type="submit" onclick="return confirm('Xác nhận đăng ký thuê phòng {{ room.code }}?');">Xác nhận thuê phòng</button>
+    </div>
+  </form>
+</div>
+{% endif %}
+
+{% if can_manage %}
+<div id="edit-room-panel" class="card collapsible-panel {% if request.GET.edit == '1' %}open{% endif %}">
+  <h2>Chỉnh sửa thông tin phòng {{ room.code }}</h2>
+  <form method="post" action="{% url 'phongtro:room_edit' room.id %}" class="form-grid">
+    {% csrf_token %}
+    <div>
+      <label>Mã phòng *</label>
+      <input name="code" value="{{ room.code }}" required />
+    </div>
+    <div>
+      <label>Khu vực / Quận</label>
+      <input name="district" value="{{ room.district }}" list="edit-district-suggestions" placeholder="VD: Hải Châu" />
+      <datalist id="edit-district-suggestions">
+        <option value="Hải Châu"></option>
+        <option value="Thanh Khê"></option>
+        <option value="Sơn Trà"></option>
+        <option value="Ngũ Hành Sơn"></option>
+        <option value="Liên Chiểu"></option>
+        <option value="Cẩm Lệ"></option>
+      </datalist>
+    </div>
+    <div style="grid-column: span 2;">
+      <label>Địa chỉ cụ thể</label>
+      <input name="address" value="{{ room.address }}" placeholder="VD: 123 Nguyễn Văn Linh, Hải Châu" />
+    </div>
+    <div>
+      <label>Tầng</label>
+      <input type="number" name="floor" value="{{ room.floor }}" min="1" required />
+    </div>
+    <div>
+      <label>Diện tích (m²)</label>
+      <input type="number" step="0.5" name="area" value="{{ room.area|stringformat:'g' }}" min="5" required />
+    </div>
+    <div>
+      <label>Giá thuê (VNĐ/tháng) *</label>
+      <input type="number" name="price" value="{{ room.price }}" step="100000" min="500000" required />
+    </div>
+    <div>
+      <label>Số người tối đa</label>
+      <input type="number" name="max_occupants" value="{{ room.max_occupants }}" min="1" required />
+    </div>
+    <div>
+      <label>Trạng thái</label>
+      <select name="status">
+        <option value="Trống" {% if room.status == 'Trống' %}selected{% endif %}>Trống</option>
+        <option value="Đang thuê" {% if room.status == 'Đang thuê' %}selected{% endif %}>Đang thuê</option>
+        <option value="Bảo trì" {% if room.status == 'Bảo trì' %}selected{% endif %}>Bảo trì</option>
+      </select>
+    </div>
+    <div style="grid-column: span 3;">
+      <label>Tiện nghi</label>
+      <input name="amenities" value="{{ room.amenities }}" placeholder="VD: Máy lạnh, gác lửng, wifi, WC riêng" />
+    </div>
+    <div style="grid-column: 1 / -1;">
+      <label>Mô tả chi tiết</label>
+      <textarea name="description" rows="2" placeholder="Mô tả vị trí, giờ giấc, chỗ để xe...">{{ room.description }}</textarea>
+    </div>
+
+    <div style="grid-column: 1 / -1;">
+      <input type="hidden" id="edit-lat" name="latitude" value="{% if room.latitude is not None %}{{ room.latitude|stringformat:'s' }}{% endif %}" />
+      <input type="hidden" id="edit-lng" name="longitude" value="{% if room.longitude is not None %}{{ room.longitude|stringformat:'s' }}{% endif %}" />
+      <input type="hidden" id="edit-clear-location" name="clear_location" value="0" />
+
+      <div class="geo-bar">
+        <span id="edit-geo-status" class="geo-status {% if room.latitude and room.longitude %}pinned{% endif %}">
+          {% if room.latitude and room.longitude %}
+            Vị trí bản đồ: Đã ghim tọa độ ✓
+          {% else %}
+            Vị trí bản đồ: Chưa ghim
+          {% endif %}
+        </span>
+        <div class="actions">
+          <button id="btn-edit-picker" type="button" class="btn btn-outline btn-sm">Chọn trên bản đồ</button>
+          <button id="btn-edit-gps" type="button" class="btn btn-outline btn-sm">Vị trí hiện tại</button>
+          {% if room.latitude and room.longitude %}
+            <button id="btn-edit-clear-geo" type="button" class="btn btn-danger btn-sm">Bỏ ghim</button>
+          {% endif %}
+        </div>
+      </div>
+
+      <div id="edit-picker-wrap" style="display:none; margin-top:10px;">
+        <div id="edit-picker-map" style="height:200px; border-radius:10px; border:1px solid var(--border-strong); z-index:1;"></div>
+      </div>
+    </div>
+
+    <div style="grid-column: 1 / -1; display:flex; justify-content:flex-end; gap:8px;">
+      <button type="button" id="btn-cancel-edit" class="btn btn-outline">Hủy</button>
+      <button class="btn btn-primary" type="submit">Lưu thay đổi</button>
+    </div>
+  </form>
+</div>
+{% endif %}
+
+<div class="detail-layout">
+  <div class="card">
+    <h2>Hình ảnh phòng ({{ room.images.count }})</h2>
+    {% if room.images.all %}
+      <div class="gallery-main">
+        <a id="gallery-main-link" href="{{ room.cover_image.image.url }}" target="_blank">
+          <img id="gallery-main-img" src="{{ room.cover_image.image.url }}" alt="Phòng {{ room.code }}" />
+        </a>
+      </div>
+
+      <div class="gallery-thumbs">
+        {% for img in room.images.all %}
+        <div class="thumb-item">
+          <img class="js-gallery-thumb {% if forloop.first %}active{% endif %}" src="{{ img.image.url }}" alt="Ảnh phòng {{ room.code }}" />
+          {% if can_manage %}
+          <form method="post" action="{% url 'phongtro:room_image_delete' img.id %}" onsubmit="return confirm('Xóa ảnh này?');">
+            {% csrf_token %}
+            <button type="submit" class="thumb-del-btn" title="Xóa ảnh">&times;</button>
+          </form>
+          {% endif %}
+        </div>
+        {% endfor %}
+      </div>
+    {% else %}
+      <div class="empty-state" style="padding:36px 16px;">
+        Phòng này chưa có hình ảnh.
+      </div>
+    {% endif %}
+
+    {% if can_manage %}
+    <form method="post" action="{% url 'phongtro:room_add_images' room.id %}" enctype="multipart/form-data" style="margin-top:18px; padding-top:16px; border-top:1px solid var(--border);">
+      {% csrf_token %}
+      <label>Tải thêm ảnh cho phòng {{ room.code }}</label>
+      <div class="actions" style="margin-top:6px;">
+        <input type="file" name="images" accept="image/*" multiple required style="flex:1;" />
+        <button class="btn btn-primary" type="submit">Tải lên</button>
+      </div>
+    </form>
+    {% endif %}
+  </div>
+
+  <div class="card">
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+      <span style="font-size:0.84rem; color:var(--muted); font-weight:600;">Giá thuê hàng tháng</span>
+      {% if room.status == 'Trống' %}
+        <span class="badge badge-green">Trống</span>
+      {% elif room.status == 'Đang thuê' %}
+        <span class="badge badge-blue">Đang thuê</span>
+      {% else %}
+        <span class="badge badge-amber">Bảo trì</span>
+      {% endif %}
+    </div>
+
+    <div style="font-size:1.7rem; font-weight:700; color:var(--primary); letter-spacing:-0.02em;">
+      {{ room.price|vnd }} <span style="font-size:0.88rem; font-weight:500; color:var(--muted);">/ tháng</span>
+    </div>
+
+    <div class="spec-list">
+      <div class="spec-box">
+        <span>Khu vực</span>
+        <strong>{{ room.district|default:"Chưa cập nhật" }}</strong>
+      </div>
+      <div class="spec-box">
+        <span>Diện tích</span>
+        <strong>{{ room.area }} m² (Tầng {{ room.floor }})</strong>
+      </div>
+      <div class="spec-box">
+        <span>Sức chứa</span>
+        <strong>{{ room.max_occupants }} người</strong>
+      </div>
+      <div class="spec-box">
+        <span>Mã phòng</span>
+        <strong>{{ room.code }}</strong>
+      </div>
+    </div>
+
+    <div style="margin-bottom:12px;">
+      <label>Tiện nghi</label>
+      <p style="font-size:0.9rem; color:var(--text);">{{ room.amenities|default:"Chưa cập nhật" }}</p>
+    </div>
+
+    <div style="margin-bottom:14px;">
+      <label>Mô tả chi tiết</label>
+      <p style="font-size:0.9rem; color:var(--text-secondary);">
+        {{ room.description|default:"Chưa có mô tả chi tiết."|linebreaksbr }}
+      </p>
+    </div>
+
+    {% if room.latitude and room.longitude %}
+    <div style="margin-bottom:14px;">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+        <label style="margin:0;">Vị trí {% if room.address %}<span style="font-weight:400; color:var(--muted);">— {{ room.address }}</span>{% endif %}</label>
+        <a href="https://www.google.com/maps?q={{ room.latitude|stringformat:'s' }},{{ room.longitude|stringformat:'s' }}" target="_blank" style="font-size:0.8rem; font-weight:600;">
+          Chỉ đường &nearr;
+        </a>
+      </div>
+      <div id="detail-map" data-lat="{{ room.latitude|stringformat:'s' }}" data-lng="{{ room.longitude|stringformat:'s' }}" data-code="{{ room.code }}" style="height:155px; border-radius:10px; border:1px solid var(--border); z-index:1;"></div>
+    </div>
+    {% elif room.address %}
+    <div style="margin-bottom:14px;">
+      <label>Địa chỉ</label>
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+        <span style="font-size:0.9rem;">{{ room.address }}</span>
+        <a class="btn btn-outline btn-sm" href="https://www.google.com/maps/search/?api=1&query={{ room.address|urlencode }}" target="_blank">Google Maps &nearr;</a>
+      </div>
+    </div>
+    {% endif %}
+
+    {% if room.owner and room.owner.profile %}
+    <div class="preview-box" style="margin-top:6px;">
+      <div style="font-size:0.75rem; text-transform:uppercase; opacity:0.8; margin-bottom:2px;">Liên hệ chủ trọ</div>
+      <div>{{ room.owner.profile.full_name|default:room.owner.username }} — {{ room.owner.profile.phone|default:"Chưa cập nhật SĐT" }}</div>
+    </div>
+    {% endif %}
+  </div>
+</div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+document.addEventListener("DOMContentLoaded", () => {
+  const createStreetLayer = () =>
+    L.tileLayer("https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png", {
+      subdomains: "abcd",
+      maxZoom: 20,
+      attribution: "&copy; CARTO"
+    });
+
+  // Bản đồ ở thẻ chi tiết
+  const detailMapEl = document.getElementById("detail-map");
+  if (detailMapEl) {
+    const lat = Number(detailMapEl.getAttribute("data-lat"));
+    const lng = Number(detailMapEl.getAttribute("data-lng"));
+    const code = detailMapEl.getAttribute("data-code");
+
+    const map = L.map("detail-map", {
+      center: [lat, lng],
+      zoom: 16,
+      layers: [createStreetLayer()],
+      zoomControl: false
+    });
+
+    const pinIcon = L.divIcon({
+      className: "",
+      html: `<div class="map-price-pin">Phòng ${code}</div>`,
+      iconSize: [90, 26],
+      iconAnchor: [45, 13]
+    });
+    L.marker([lat, lng], { icon: pinIcon }).addTo(map);
+  }
+
+  // Mở/đóng form thuê phòng cho người thuê
+  const toggleRentBtn = document.getElementById("toggle-rent-room");
+  const cancelRentBtn = document.getElementById("btn-cancel-rent");
+  const rentPanel = document.getElementById("rent-room-panel");
+
+  const setRentOpen = (open) => {
+    if (!rentPanel || !toggleRentBtn) return;
+    rentPanel.classList.toggle("open", open);
+    toggleRentBtn.textContent = open ? "Đóng đăng ký" : "Thuê phòng này";
+  };
+
+  if (toggleRentBtn && rentPanel) {
+    toggleRentBtn.addEventListener("click", () => {
+      setRentOpen(!rentPanel.classList.contains("open"));
+    });
+  }
+  if (cancelRentBtn) {
+    cancelRentBtn.addEventListener("click", () => setRentOpen(false));
+  }
+
+  // Mở/đóng form chỉnh sửa phòng cho chủ trọ
+  const toggleEditBtn = document.getElementById("toggle-edit-room");
+  const cancelEditBtn = document.getElementById("btn-cancel-edit");
+  const editPanel = document.getElementById("edit-room-panel");
+
+  const setEditOpen = (open) => {
+    if (!editPanel || !toggleEditBtn) return;
+    editPanel.classList.toggle("open", open);
+    toggleEditBtn.textContent = open ? "Đóng chỉnh sửa" : "Chỉnh sửa phòng";
+  };
+
+  if (toggleEditBtn && editPanel) {
+    toggleEditBtn.addEventListener("click", () => {
+      setEditOpen(!editPanel.classList.contains("open"));
+    });
+  }
+  if (cancelEditBtn) {
+    cancelEditBtn.addEventListener("click", () => setEditOpen(false));
+  }
+
+  const btnEditPicker = document.getElementById("btn-edit-picker");
+  const editPickerWrap = document.getElementById("edit-picker-wrap");
+  const btnEditGps = document.getElementById("btn-edit-gps");
+  const btnEditClear = document.getElementById("btn-edit-clear-geo");
+  const editLat = document.getElementById("edit-lat");
+  const editLng = document.getElementById("edit-lng");
+  const editClearFlag = document.getElementById("edit-clear-location");
+  const editGeoStatus = document.getElementById("edit-geo-status");
+  let editMap = null;
+  let editPin = null;
+
+  const setEditPin = (lat, lng) => {
+    editLat.value = Number(lat).toFixed(6);
+    editLng.value = Number(lng).toFixed(6);
+    editClearFlag.value = "0";
+    editGeoStatus.textContent = "Vị trí bản đồ: Đã ghim tọa độ ✓";
+    editGeoStatus.classList.add("pinned");
+
+    if (editMap) {
+      const pinIcon = L.divIcon({
+        className: "",
+        html: `<div class="map-price-pin">Vị trí mới</div>`,
+        iconSize: [90, 26],
+        iconAnchor: [45, 13]
+      });
+      if (editPin) {
+        editPin.setLatLng([lat, lng]);
+      } else {
+        editPin = L.marker([lat, lng], { icon: pinIcon }).addTo(editMap);
+      }
+      editMap.setView([lat, lng], 16);
+    }
+  };
+
+  if (btnEditPicker && editPickerWrap) {
+    btnEditPicker.addEventListener("click", () => {
+      const isHidden = editPickerWrap.style.display === "none";
+      editPickerWrap.style.display = isHidden ? "block" : "none";
+      btnEditPicker.textContent = isHidden ? "Ẩn bản đồ" : "Chọn trên bản đồ";
+
+      if (isHidden) {
+        if (!editMap) {
+          const hasCoord = editLat.value && editLng.value;
+          const startCenter = hasCoord ? [Number(editLat.value), Number(editLng.value)] : [16.06778, 108.22098];
+          editMap = L.map("edit-picker-map", {
+            center: startCenter,
+            zoom: hasCoord ? 16 : 13,
+            layers: [createStreetLayer()]
+          });
+          if (hasCoord) {
+            setEditPin(startCenter[0], startCenter[1]);
+          }
+          editMap.on("click", (e) => setEditPin(e.latlng.lat, e.latlng.lng));
+        }
+        setTimeout(() => editMap.invalidateSize(), 50);
+      }
+    });
+  }
+
+  if (btnEditGps && navigator.geolocation) {
+    btnEditGps.addEventListener("click", () => {
+      btnEditGps.textContent = "Đang lấy...";
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          setEditPin(pos.coords.latitude, pos.coords.longitude);
+          btnEditGps.textContent = "Vị trí hiện tại";
+        },
+        () => {
+          alert("Không lấy được GPS. Bạn hãy bấm 'Chọn trên bản đồ' để ghim trực tiếp.");
+          btnEditGps.textContent = "Vị trí hiện tại";
+        }
+      );
+    });
+  }
+
+  if (btnEditClear) {
+    btnEditClear.addEventListener("click", () => {
+      editLat.value = "";
+      editLng.value = "";
+      editClearFlag.value = "1";
+      editGeoStatus.textContent = "Vị trí bản đồ: Sẽ xóa ghim khi lưu";
+      editGeoStatus.classList.remove("pinned");
+      if (editPin && editMap) {
+        editMap.removeLayer(editPin);
+        editPin = null;
+      }
+    });
+  }
+});
+</script>
+{% endblock %}

@@ -1,0 +1,459 @@
+{% extends "phongtro/base.html" %}
+{% load vnd_filters %}
+{% block title %}Danh sách phòng trọ{% endblock %}
+{% block content %}
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+<style>
+  .map-price-pin {
+    background: #0f172a;
+    color: #fff;
+    font-family: 'Inter', system-ui, sans-serif;
+    font-size: 11px;
+    font-weight: 700;
+    padding: 4px 9px;
+    border-radius: 999px;
+    border: 2px solid #fff;
+    box-shadow: 0 3px 10px rgba(15, 23, 42, 0.25);
+    white-space: nowrap;
+    transition: transform 0.15s ease;
+  }
+  .map-price-pin:hover { transform: scale(1.07); z-index: 999 !important; }
+  .map-price-pin.pin-available { background: #15803d; }
+  .map-price-pin.pin-occupied { background: #2563eb; }
+  .map-price-pin.pin-maintenance { background: #b45309; }
+
+  .leaflet-popup-content-wrapper { border-radius: 11px; box-shadow: 0 8px 20px rgba(15, 23, 42, 0.14); }
+  .leaflet-popup-content { margin: 10px 13px; font-family: 'Inter', system-ui, sans-serif; line-height: 1.45; }
+
+  .geo-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 10px;
+    padding: 10px 14px;
+    background: var(--surface-soft);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+  }
+  .geo-status { font-size: 0.83rem; color: var(--muted); font-weight: 500; }
+  .geo-status.pinned { color: var(--success); font-weight: 600; }
+</style>
+
+<div class="page-header">
+  <div>
+    <h1>{% if can_manage %}Quản lý phòng trọ{% else %}Tìm phòng trọ trống{% endif %}</h1>
+    <p class="page-sub">
+      {% if can_manage %}
+        Hiện có {{ rooms|length }} phòng của bạn
+      {% else %}
+        Hiện có {{ rooms|length }} phòng trống sẵn sàng cho thuê
+      {% endif %}
+    </p>
+  </div>
+  {% if can_manage %}
+    <button id="toggle-add-room" class="btn btn-primary" type="button">
+      <i data-lucide="plus"></i> Đăng phòng mới
+    </button>
+  {% endif %}
+</div>
+
+{% if can_manage %}
+<div id="add-room-panel" class="card collapsible-panel">
+  <h2>Đăng phòng trọ mới</h2>
+  <form method="post" enctype="multipart/form-data" class="form-grid">
+    {% csrf_token %}
+    <div>
+      <label>Mã phòng *</label>
+      <input name="code" placeholder="VD: P301" required />
+    </div>
+    <div>
+      <label>Khu vực / Quận</label>
+      <input name="district" list="district-suggestions" placeholder="VD: Hải Châu" />
+      <datalist id="district-suggestions">
+        <option value="Hải Châu"></option>
+        <option value="Thanh Khê"></option>
+        <option value="Sơn Trà"></option>
+        <option value="Ngũ Hành Sơn"></option>
+        <option value="Liên Chiểu"></option>
+        <option value="Cẩm Lệ"></option>
+      </datalist>
+    </div>
+    <div style="grid-column: span 2;">
+      <label>Địa chỉ cụ thể</label>
+      <input name="address" placeholder="VD: 123 Nguyễn Văn Linh, Hải Châu" />
+    </div>
+    <div>
+      <label>Tầng</label>
+      <input type="number" name="floor" value="1" min="1" required />
+    </div>
+    <div>
+      <label>Diện tích (m²)</label>
+      <input type="number" step="0.5" name="area" value="20" min="5" required />
+    </div>
+    <div>
+      <label>Giá thuê (VNĐ/tháng) *</label>
+      <input type="number" name="price" value="3000000" step="100000" min="500000" required />
+    </div>
+    <div>
+      <label>Số người tối đa</label>
+      <input type="number" name="max_occupants" value="2" min="1" required />
+    </div>
+    <div>
+      <label>Trạng thái</label>
+      <select name="status">
+        <option value="Trống">Trống</option>
+        <option value="Đang thuê">Đang thuê</option>
+        <option value="Bảo trì">Bảo trì</option>
+      </select>
+    </div>
+    <div style="grid-column: span 3;">
+      <label>Tiện nghi</label>
+      <input name="amenities" placeholder="VD: Máy lạnh, gác lửng, wifi, WC riêng" />
+    </div>
+    <div style="grid-column: 1 / -1;">
+      <label>Mô tả chi tiết</label>
+      <textarea name="description" rows="2" placeholder="Mô tả vị trí, giờ giấc, chỗ để xe, chi phí điện nước..."></textarea>
+    </div>
+
+    <div style="grid-column: 1 / -1;">
+      <input type="hidden" id="input-lat" name="latitude" />
+      <input type="hidden" id="input-lng" name="longitude" />
+
+      <div class="geo-bar">
+        <span id="geo-status-text" class="geo-status">Vị trí bản đồ: Chưa ghim (không bắt buộc)</span>
+        <div class="actions">
+          <button id="btn-toggle-picker" type="button" class="btn btn-outline btn-sm">
+            <i data-lucide="map-pin"></i> Ghim trên bản đồ
+          </button>
+          <button id="btn-gps-location" type="button" class="btn btn-outline btn-sm">
+            <i data-lucide="locate-fixed"></i> Vị trí hiện tại
+          </button>
+        </div>
+      </div>
+
+      <div id="picker-map-wrap" style="display:none; margin-top:10px;">
+        <div id="picker-map" style="height:200px; border-radius:10px; border:1px solid var(--border-strong); z-index:1;"></div>
+      </div>
+    </div>
+
+    <div style="grid-column: 1 / -1;">
+      <label>Ảnh phòng (chọn được nhiều ảnh cùng lúc)</label>
+      <input id="room-images-input" type="file" name="images" accept="image/*" multiple />
+      <div id="room-images-preview" class="upload-preview-list"></div>
+    </div>
+    <div style="grid-column: 1 / -1; display:flex; justify-content:flex-end;">
+      <button class="btn btn-primary" type="submit">
+        <i data-lucide="save"></i> Lưu & Đăng phòng
+      </button>
+    </div>
+  </form>
+</div>
+{% endif %}
+
+<div class="toolbar">
+  {% if can_manage %}
+    <div class="filter-pills">
+      <a class="pill {% if not status_filter %}active{% endif %}" href="{% url 'phongtro:rooms' %}">Tất cả</a>
+      <a class="pill {% if status_filter == 'Trống' %}active{% endif %}" href="{% url 'phongtro:rooms' %}?status=Trống">Trống</a>
+      <a class="pill {% if status_filter == 'Đang thuê' %}active{% endif %}" href="{% url 'phongtro:rooms' %}?status=Đang thuê">Đang thuê</a>
+      <a class="pill {% if status_filter == 'Bảo trì' %}active{% endif %}" href="{% url 'phongtro:rooms' %}?status=Bảo trì">Bảo trì</a>
+    </div>
+  {% else %}
+    <span class="badge badge-green">Chỉ hiển thị phòng trống</span>
+  {% endif %}
+
+  <form method="get" class="actions" style="flex:1; justify-content:flex-end; flex-wrap:wrap; min-width:260px;">
+    {% if can_manage and status_filter %}<input type="hidden" name="status" value="{{ status_filter }}" />{% endif %}
+
+    <select name="district" onchange="this.form.submit()" style="width:auto; min-width:135px; padding:7px 11px; background:var(--surface-soft);">
+      <option value="">Tất cả khu vực</option>
+      {% for d in districts %}
+        <option value="{{ d }}" {% if district_filter == d %}selected{% endif %}>{{ d }}</option>
+      {% endfor %}
+    </select>
+
+    <select name="price_range" onchange="this.form.submit()" style="width:auto; min-width:145px; padding:7px 11px; background:var(--surface-soft);">
+      <option value="">Mọi mức giá</option>
+      <option value="under_2m" {% if price_range == 'under_2m' %}selected{% endif %}>Dưới 2 triệu</option>
+      <option value="2m_3_5m" {% if price_range == '2m_3_5m' %}selected{% endif %}>2 – 3.5 triệu</option>
+      <option value="3_5m_5m" {% if price_range == '3_5m_5m' %}selected{% endif %}>3.5 – 5 triệu</option>
+      <option value="over_5m" {% if price_range == 'over_5m' %}selected{% endif %}>Trên 5 triệu</option>
+    </select>
+
+    <select name="sort" onchange="this.form.submit()" style="width:auto; min-width:140px; padding:7px 11px; background:var(--surface-soft);">
+      <option value="">Sắp xếp mặc định</option>
+      <option value="price_asc" {% if sort_by == 'price_asc' %}selected{% endif %}>Giá: Thấp → Cao</option>
+      <option value="price_desc" {% if sort_by == 'price_desc' %}selected{% endif %}>Giá: Cao → Thấp</option>
+      <option value="area_desc" {% if sort_by == 'area_desc' %}selected{% endif %}>Diện tích lớn nhất</option>
+    </select>
+
+    <input name="q" value="{{ keyword }}" placeholder="Tìm mã phòng, đường..." style="max-width:190px; padding:7px 11px; background:var(--surface-soft);" />
+    <button class="btn btn-outline btn-sm" type="submit">
+      <i data-lucide="search"></i> Lọc
+    </button>
+    {% if keyword or district_filter or price_range or sort_by %}
+      <a class="btn btn-outline btn-sm" href="{% url 'phongtro:rooms' %}{% if can_manage and status_filter %}?status={{ status_filter }}{% endif %}">Xóa</a>
+    {% endif %}
+    {% if map_rooms %}
+      <button id="btn-toggle-rooms-map" type="button" class="btn btn-outline btn-sm">
+        <i data-lucide="map"></i> Bản đồ ({{ map_rooms|length }})
+      </button>
+    {% endif %}
+  </form>
+</div>
+
+{% if map_rooms %}
+<div id="rooms-map-card" class="card" style="display:none; padding:14px;">
+  <div id="rooms-map" style="height:280px; border-radius:10px; border:1px solid var(--border); z-index:1;"></div>
+</div>
+{% endif %}
+
+{% if rooms %}
+<div class="room-grid">
+  {% for r in rooms %}
+  <div class="room-card">
+    <a href="{% url 'phongtro:room_detail' r.id %}" class="room-thumb-link">
+      {% if r.cover_image %}
+        <img class="room-thumb" src="{{ r.cover_image.image.url }}" alt="Phòng {{ r.code }}" />
+      {% else %}
+        <div class="room-thumb-placeholder">
+          <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg>
+          <span>Chưa có ảnh</span>
+        </div>
+      {% endif %}
+
+      <div class="room-status-float">
+        {% if r.status == 'Trống' %}
+          <span class="badge badge-green">Trống</span>
+        {% elif r.status == 'Đang thuê' %}
+          <span class="badge badge-blue">Đang thuê</span>
+        {% else %}
+          <span class="badge badge-amber">Bảo trì</span>
+        {% endif %}
+      </div>
+
+      {% if r.images.count %}
+        <span class="photo-count">{{ r.images.count }} ảnh</span>
+      {% endif %}
+    </a>
+
+    <div class="room-body">
+      <div class="room-top">
+        <a href="{% url 'phongtro:room_detail' r.id %}" class="room-title">Phòng {{ r.code }}</a>
+        <div class="room-price">{{ r.price|vnd }}<span>/th</span></div>
+      </div>
+
+      {% if r.district or r.address %}
+        <div style="font-size:0.81rem; color:var(--text-secondary); display:flex; align-items:center; gap:4px;">
+          <i data-lucide="map-pin" style="width:13px; height:13px; color:var(--muted);"></i>
+          <span>{% if r.district %}<strong>{{ r.district }}</strong>{% endif %}{% if r.district and r.address %} • {% endif %}{% if r.address %}{{ r.address }}{% endif %}</span>
+        </div>
+      {% endif %}
+
+      <div class="room-specs">
+        <span>Tầng {{ r.floor }}</span>
+        <span>•</span>
+        <span>{{ r.area }} m²</span>
+        <span>•</span>
+        <span>Tối đa {{ r.max_occupants }} người</span>
+      </div>
+
+      {% if r.amenities %}
+        <div class="room-amenities amenity-tags js-amenity-pills" data-raw="{{ r.amenities }}">{{ r.amenities }}</div>
+      {% endif %}
+
+      <div class="room-footer">
+        <div class="room-contact">
+          {% if r.owner and r.owner.profile %}
+            {{ r.owner.profile.phone|default:r.owner.profile.full_name }}
+          {% else %}
+            Xem chi tiết
+          {% endif %}
+        </div>
+        <div class="actions">
+          <a class="btn btn-outline btn-sm" href="{% url 'phongtro:room_detail' r.id %}">Chi tiết</a>
+          {% if can_manage %}
+            <a class="btn btn-outline btn-sm" href="{% url 'phongtro:room_detail' r.id %}?edit=1">
+              <i data-lucide="pencil"></i> Sửa
+            </a>
+            <form method="post" action="{% url 'phongtro:room_delete' r.id %}" onsubmit="return confirm('Xóa vĩnh viễn phòng {{ r.code }}?');">
+              {% csrf_token %}
+              <button class="btn btn-danger btn-sm" type="submit">
+                <i data-lucide="trash-2"></i> Xóa
+              </button>
+            </form>
+          {% elif r.status == 'Trống' %}
+            {% if user.is_authenticated %}
+              <a class="btn btn-primary btn-sm" href="{% url 'phongtro:room_detail' r.id %}?rent=1">Thuê phòng</a>
+            {% else %}
+              <a class="btn btn-primary btn-sm" href="{% url 'phongtro:login' %}">Thuê phòng</a>
+            {% endif %}
+          {% endif %}
+        </div>
+      </div>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+{% else %}
+<div class="empty-state">
+  <p style="font-weight:600; color:var(--text); margin-bottom:4px;">Không tìm thấy phòng phù hợp</p>
+  <p style="font-size:0.88rem;">Hãy thử đổi khu vực, khoảng giá hoặc từ khóa tìm kiếm khác.</p>
+</div>
+{% endif %}
+
+{{ map_rooms|json_script:"map-rooms-data" }}
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+document.addEventListener("DOMContentLoaded", () => {
+  // Chuyển chuỗi tiện nghi thành các thẻ tag pill
+  document.querySelectorAll(".js-amenity-pills").forEach((el) => {
+    const raw = el.dataset.raw || "";
+    const items = raw.split(",").map((s) => s.trim()).filter(Boolean);
+    if (items.length > 0) {
+      el.innerHTML = items.map((item) => `<span class="amenity-tag">${item}</span>`).join("");
+    }
+  });
+
+  const defaultCenter = [16.06778, 108.22098];
+
+  const createStreetLayer = () =>
+    L.tileLayer("https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png", {
+      subdomains: "abcd",
+      maxZoom: 20,
+      attribution: "&copy; OpenStreetMap &copy; CARTO"
+    });
+
+  const toggleRoomsMapBtn = document.getElementById("btn-toggle-rooms-map");
+  const roomsMapCard = document.getElementById("rooms-map-card");
+  const dataEl = document.getElementById("map-rooms-data");
+  let roomsMap = null;
+
+  if (toggleRoomsMapBtn && roomsMapCard && dataEl) {
+    toggleRoomsMapBtn.addEventListener("click", () => {
+      const isHidden = roomsMapCard.style.display === "none";
+      roomsMapCard.style.display = isHidden ? "block" : "none";
+      toggleRoomsMapBtn.classList.toggle("btn-primary", isHidden);
+      toggleRoomsMapBtn.classList.toggle("btn-outline", !isHidden);
+
+      if (isHidden) {
+        if (!roomsMap) {
+          const mapRooms = JSON.parse(dataEl.textContent || "[]");
+          roomsMap = L.map("rooms-map", {
+            center: defaultCenter,
+            zoom: 13,
+            layers: [createStreetLayer()]
+          });
+
+          const bounds = [];
+          mapRooms.forEach((r) => {
+            const statusClass =
+              r.status === "Trống"
+                ? "pin-available"
+                : r.status === "Đang thuê"
+                ? "pin-occupied"
+                : "pin-maintenance";
+
+            const shortPrice = r.price.replace(" đ/tháng", "đ");
+            const pinIcon = L.divIcon({
+              className: "",
+              html: `<div class="map-price-pin ${statusClass}">${r.code} · ${shortPrice}</div>`,
+              iconSize: [104, 26],
+              iconAnchor: [52, 13]
+            });
+
+            const marker = L.marker([r.lat, r.lng], { icon: pinIcon }).addTo(roomsMap);
+            marker.bindPopup(
+              `<div style="min-width:160px;">` +
+                `<div style="font-weight:700;font-size:13px;color:#0f172a;">Phòng ${r.code} (${r.status})</div>` +
+                `<div style="color:#2563eb;font-weight:700;margin:2px 0;">${r.price}</div>` +
+                `<div style="font-size:12px;color:#64748b;margin-bottom:6px;">${r.address}</div>` +
+                `<a href="${r.url}" style="font-size:12px;font-weight:600;color:#2563eb;">Xem chi tiết &rarr;</a>` +
+              `</div>`
+            );
+            bounds.push([r.lat, r.lng]);
+          });
+
+          if (bounds.length === 1) {
+            roomsMap.setView(bounds[0], 15);
+          } else if (bounds.length > 1) {
+            roomsMap.fitBounds(bounds, { padding: [35, 35] });
+          }
+        }
+        setTimeout(() => roomsMap.invalidateSize(), 50);
+      }
+    });
+  }
+
+  const togglePickerBtn = document.getElementById("btn-toggle-picker");
+  const pickerWrap = document.getElementById("picker-map-wrap");
+  const gpsBtn = document.getElementById("btn-gps-location");
+  const statusText = document.getElementById("geo-status-text");
+  const latInput = document.getElementById("input-lat");
+  const lngInput = document.getElementById("input-lng");
+  let pickerMap = null;
+  let pin = null;
+
+  const initPickerMap = () => {
+    if (pickerMap) return;
+    pickerMap = L.map("picker-map", {
+      center: defaultCenter,
+      zoom: 13,
+      layers: [createStreetLayer()]
+    });
+    pickerMap.on("click", (e) => setPin(e.latlng.lat, e.latlng.lng));
+  };
+
+  const setPin = (lat, lng) => {
+    latInput.value = Number(lat).toFixed(6);
+    lngInput.value = Number(lng).toFixed(6);
+    statusText.textContent = "Vị trí bản đồ: Đã ghim tọa độ ✓";
+    statusText.classList.add("pinned");
+
+    if (pickerMap) {
+      const pinIcon = L.divIcon({
+        className: "",
+        html: `<div class="map-price-pin pin-available">Vị trí phòng</div>`,
+        iconSize: [100, 26],
+        iconAnchor: [50, 13]
+      });
+      if (pin) {
+        pin.setLatLng([lat, lng]);
+      } else {
+        pin = L.marker([lat, lng], { icon: pinIcon }).addTo(pickerMap);
+      }
+      pickerMap.setView([lat, lng], 16);
+    }
+  };
+
+  if (togglePickerBtn && pickerWrap) {
+    togglePickerBtn.addEventListener("click", () => {
+      const isHidden = pickerWrap.style.display === "none";
+      pickerWrap.style.display = isHidden ? "block" : "none";
+      togglePickerBtn.textContent = isHidden ? "Ẩn bản đồ" : "Ghim trên bản đồ";
+      if (isHidden) {
+        initPickerMap();
+        setTimeout(() => pickerMap.invalidateSize(), 50);
+      }
+    });
+  }
+
+  if (gpsBtn && navigator.geolocation) {
+    gpsBtn.addEventListener("click", () => {
+      gpsBtn.textContent = "Đang lấy...";
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          setPin(pos.coords.latitude, pos.coords.longitude);
+          gpsBtn.textContent = "Vị trí hiện tại";
+        },
+        () => {
+          alert("Không lấy được GPS. Bạn hãy bấm 'Ghim trên bản đồ' để chọn trực tiếp.");
+          gpsBtn.textContent = "Vị trí hiện tại";
+        }
+      );
+    });
+  }
+});
+</script>
+{% endblock %}

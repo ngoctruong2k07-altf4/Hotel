@@ -1,0 +1,269 @@
+{% extends "phongtro/base.html" %}
+{% load vnd_filters %}
+{% block title %}Tổng quan hệ thống{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1>Tổng quan quản lý</h1>
+    <p class="page-sub">Thống kê phòng trọ, doanh thu năm {{ chart_year }} và các việc cần xử lý</p>
+  </div>
+  <div class="actions">
+    <a class="btn btn-outline" href="{% url 'phongtro:invoices' %}">
+      <i data-lucide="receipt"></i> Lập hóa đơn
+    </a>
+    <a class="btn btn-primary" href="{% url 'phongtro:rooms' %}">
+      <i data-lucide="home"></i> Quản lý phòng
+    </a>
+  </div>
+</div>
+
+<div style="display:grid; grid-template-columns:repeat(4, 1fr); gap:14px; margin-bottom:18px;">
+  <div class="card" style="margin-bottom:0;">
+    <div style="display:flex; justify-content:space-between; align-items:center;">
+      <span style="font-size:0.82rem; color:var(--muted); font-weight:600;">Tỷ lệ lấp đầy phòng</span>
+      <span style="width:30px; height:30px; border-radius:8px; background:#eff6ff; color:#2563eb; display:flex; align-items:center; justify-content:center;">
+        <i data-lucide="building-2"></i>
+      </span>
+    </div>
+    <div style="font-size:1.6rem; font-weight:700; color:var(--primary); margin:4px 0 0;">
+      {{ stats.occupied_rooms }}/{{ stats.total_rooms }} <span style="font-size:0.95rem;">({{ stats.occupancy_rate }}%)</span>
+    </div>
+    <div class="progress-track">
+      <div class="progress-fill" style="width:{{ stats.occupancy_rate }}%; background:#2563eb;"></div>
+    </div>
+    <div style="font-size:0.8rem; color:var(--text-secondary);">
+      Trống: <strong>{{ stats.available_rooms }}</strong> • Bảo trì: <strong>{{ stats.maintenance_rooms }}</strong>
+    </div>
+  </div>
+
+  <div class="card" style="margin-bottom:0;">
+    <div style="display:flex; justify-content:space-between; align-items:center;">
+      <span style="font-size:0.82rem; color:var(--muted); font-weight:600;">Doanh thu đã thu</span>
+      <span style="width:30px; height:30px; border-radius:8px; background:#dcfce7; color:#16a34a; display:flex; align-items:center; justify-content:center;">
+        <i data-lucide="wallet"></i>
+      </span>
+    </div>
+    <div style="font-size:1.5rem; font-weight:700; color:var(--success); margin:4px 0 0;">
+      {{ stats.paid_revenue|vnd }}
+    </div>
+    <div class="progress-track">
+      <div class="progress-fill" style="width:100%; background:#16a34a;"></div>
+    </div>
+    <div style="font-size:0.8rem; color:var(--text-secondary);">
+      Tổng <strong>{{ stats.active_contracts }}</strong> hợp đồng đang hiệu lực
+    </div>
+  </div>
+
+  <div class="card" style="margin-bottom:0;">
+    <div style="display:flex; justify-content:space-between; align-items:center;">
+      <span style="font-size:0.82rem; color:var(--muted); font-weight:600;">Tiền hóa đơn chưa thu</span>
+      <span style="width:30px; height:30px; border-radius:8px; background:#fef3c7; color:#d97706; display:flex; align-items:center; justify-content:center;">
+        <i data-lucide="clock"></i>
+      </span>
+    </div>
+    <div style="font-size:1.5rem; font-weight:700; color:#b45309; margin:4px 0 0;">
+      {{ stats.unpaid_revenue|vnd }}
+    </div>
+    <div class="progress-track">
+      <div class="progress-fill" style="width:{% if unpaid_invoices %}65%{% else %}0%{% endif %}; background:#f59e0b;"></div>
+    </div>
+    <div style="font-size:0.8rem; color:var(--text-secondary);">
+      <strong>{{ unpaid_invoices|length }}</strong> hóa đơn đang chờ thu tiền
+    </div>
+  </div>
+
+  <div class="card" style="margin-bottom:0;">
+    <div style="display:flex; justify-content:space-between; align-items:center;">
+      <span style="font-size:0.82rem; color:var(--muted); font-weight:600;">Yêu cầu chờ duyệt</span>
+      <span style="width:30px; height:30px; border-radius:8px; background:#fee2e2; color:#dc2626; display:flex; align-items:center; justify-content:center;">
+        <i data-lucide="bell-ring"></i>
+      </span>
+    </div>
+    <div style="font-size:1.5rem; font-weight:700; color:var(--text); margin:4px 0 0;">
+      {{ stats.pending_checkouts|add:stats.pending_maintenance }} <span style="font-size:0.9rem; font-weight:500; color:var(--muted);">yêu cầu</span>
+    </div>
+    <div class="progress-track">
+      <div class="progress-fill" style="width:{% if stats.pending_checkouts or stats.pending_maintenance %}50%{% else %}0%{% endif %}; background:#dc2626;"></div>
+    </div>
+    <div style="font-size:0.8rem; color:var(--text-secondary);">
+      <a href="{% url 'phongtro:contracts' %}">Trả phòng: <strong>{{ stats.pending_checkouts }}</strong></a> •
+      <a href="{% url 'phongtro:maintenance' %}">Sự cố: <strong>{{ stats.pending_maintenance }}</strong></a>
+    </div>
+  </div>
+</div>
+
+{% if expiring_contracts or unbilled_contracts %}
+<div style="display:grid; grid-template-columns:1fr 1fr; gap:16px; margin-bottom:18px;">
+  <div class="card" style="margin-bottom:0; border-color:#fcd34d; background:#fffbeb;">
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+      <h2 style="margin:0; color:#92400e; font-size:1rem; display:flex; align-items:center; gap:6px;">
+        <i data-lucide="calendar-clock"></i> Hợp đồng sắp hết hạn (30 ngày tới)
+      </h2>
+      <span class="badge badge-amber">{{ expiring_contracts|length }}</span>
+    </div>
+    {% if expiring_contracts %}
+      <div style="display:flex; flex-direction:column; gap:8px;">
+        {% for c in expiring_contracts %}
+          <div style="display:flex; justify-content:space-between; align-items:center; background:#fff; padding:9px 12px; border-radius:8px; border:1px solid var(--border);">
+            <div>
+              <strong>Phòng {{ c.room.code }}</strong> — {{ c.tenant.full_name }}
+              <div style="font-size:0.8rem; color:var(--muted);">
+                Hết hạn: {{ c.end_date|date:"d/m/Y" }}
+                {% if c.days_left < 0 %}
+                  (<span style="color:#dc2626; font-weight:600;">Quá hạn {{ c.days_left|cut:"-" }} ngày</span>)
+                {% else %}
+                  (Còn {{ c.days_left }} ngày)
+                {% endif %}
+              </div>
+            </div>
+            <a class="btn btn-outline btn-sm" href="{% url 'phongtro:contracts' %}">Gia hạn</a>
+          </div>
+        {% endfor %}
+      </div>
+    {% else %}
+      <p style="font-size:0.86rem; color:#78350f;">Không có hợp đồng nào sắp hết hạn trong 30 ngày tới.</p>
+    {% endif %}
+  </div>
+
+  <div class="card" style="margin-bottom:0; border-color:#bfdbfe; background:#eff6ff;">
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+      <h2 style="margin:0; color:#1e40af; font-size:1rem; display:flex; align-items:center; gap:6px;">
+        <i data-lucide="file-warning"></i> Phòng chưa lập hóa đơn tháng {{ current_month }}
+      </h2>
+      <span class="badge badge-blue">{{ unbilled_contracts|length }}</span>
+    </div>
+    {% if unbilled_contracts %}
+      <div style="display:flex; flex-direction:column; gap:8px;">
+        {% for c in unbilled_contracts %}
+          <div style="display:flex; justify-content:space-between; align-items:center; background:#fff; padding:9px 12px; border-radius:8px; border:1px solid var(--border);">
+            <div>
+              <strong>Phòng {{ c.room.code }}</strong> — {{ c.tenant.full_name }}
+              <div style="font-size:0.8rem; color:var(--muted);">Tiền phòng: {{ c.monthly_rent|vnd }}/tháng</div>
+            </div>
+            <a class="btn btn-primary btn-sm" href="{% url 'phongtro:invoices' %}">Lập hóa đơn</a>
+          </div>
+        {% endfor %}
+      </div>
+    {% else %}
+      <p style="font-size:0.86rem; color:#1e3a8a;">Tất cả phòng đang thuê đã có hóa đơn tháng {{ current_month }}.</p>
+    {% endif %}
+  </div>
+</div>
+{% endif %}
+
+<div class="card">
+  <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+    <h2 style="margin:0; display:flex; align-items:center; gap:8px;">
+      <i data-lucide="bar-chart-3"></i> Biểu đồ doanh thu theo tháng (Năm {{ chart_year }})
+    </h2>
+  </div>
+  <div style="height:260px;">
+    <canvas id="revenue-chart"></canvas>
+  </div>
+</div>
+
+<div class="card" style="padding:0; overflow:hidden;">
+  <div style="padding:16px 18px; border-bottom:1px solid var(--border); display:flex; justify-content:space-between; align-items:center;">
+    <h2 style="margin:0;">Hóa đơn chưa thanh toán ({{ unpaid_invoices|length }})</h2>
+    <a class="btn btn-outline btn-sm" href="{% url 'phongtro:invoices' %}">Xem tất cả</a>
+  </div>
+  {% if unpaid_invoices %}
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Tháng</th>
+            <th>Phòng</th>
+            <th>Khách thuê</th>
+            <th>Tổng tiền</th>
+            <th>Trạng thái</th>
+            <th>Thao tác</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for inv in unpaid_invoices %}
+          <tr>
+            <td><strong>{{ inv.billing_month }}</strong></td>
+            <td><strong>{{ inv.contract.room.code }}</strong></td>
+            <td>{{ inv.contract.tenant.full_name }}</td>
+            <td><strong style="color:var(--primary);">{{ inv.total_amount|vnd }}</strong></td>
+            <td>
+              {% if inv.tenant_reported_paid %}
+                <span class="badge badge-blue">Khách báo đã CK</span>
+              {% else %}
+                <span class="badge badge-amber">Chưa thanh toán</span>
+              {% endif %}
+            </td>
+            <td>
+              <form method="post" action="{% url 'phongtro:invoice_pay' inv.id %}">
+                {% csrf_token %}
+                <input type="hidden" name="next" value="phongtro:dashboard" />
+                <button class="btn btn-primary btn-sm" type="submit">
+                  <i data-lucide="check-circle-2"></i> Xác nhận thu tiền
+                </button>
+              </form>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <div class="empty-state" style="padding:28px;">
+      Tất cả hóa đơn đã được thanh toán đầy đủ.
+    </div>
+  {% endif %}
+</div>
+
+{{ chart_data|json_script:"revenue-chart-data" }}
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script>
+document.addEventListener("DOMContentLoaded", () => {
+  const dataEl = document.getElementById("revenue-chart-data");
+  const canvas = document.getElementById("revenue-chart");
+  if (!dataEl || !canvas || typeof Chart === "undefined") return;
+
+  const chartData = JSON.parse(dataEl.textContent || "{}");
+  new Chart(canvas, {
+    type: "bar",
+    data: {
+      labels: chartData.labels || [],
+      datasets: [
+        {
+          label: "Đã thu (VNĐ)",
+          data: chartData.paid || [],
+          backgroundColor: "#16a34a",
+          borderRadius: 6
+        },
+        {
+          label: "Chưa thu (VNĐ)",
+          data: chartData.unpaid || [],
+          backgroundColor: "#f59e0b",
+          borderRadius: 6
+        }
+      ]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {
+        legend: { position: "top" },
+        tooltip: {
+          callbacks: {
+            label: (ctx) => `${ctx.dataset.label}: ${Number(ctx.raw || 0).toLocaleString("vi-VN")} đ`
+          }
+        }
+      },
+      scales: {
+        y: {
+          beginAtZero: true,
+          ticks: {
+            callback: (val) => `${Number(val).toLocaleString("vi-VN")} đ`
+          }
+        }
+      }
+    }
+  });
+});
+</script>
+{% endblock %}

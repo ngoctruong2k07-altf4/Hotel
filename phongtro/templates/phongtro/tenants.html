@@ -1,0 +1,178 @@
+{% extends "phongtro/base.html" %}
+{% block title %}Quản lý khách thuê{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1>Quản lý khách thuê</h1>
+    <p class="page-sub">Hiện có {{ tenants|length }} hồ sơ khách thuê</p>
+  </div>
+  <button id="toggle-add-tenant" class="btn btn-primary" type="button">+ Thêm khách thuê</button>
+</div>
+
+<div id="add-tenant-panel" class="card collapsible-panel">
+  <h2>Thêm hồ sơ khách thuê mới</h2>
+  <form method="post" class="form-grid">
+    {% csrf_token %}
+    <div>
+      <label>Họ và tên *</label>
+      <input name="full_name" placeholder="VD: Nguyễn Văn An" required />
+    </div>
+    <div>
+      <label>Số CCCD / CMND *</label>
+      <input name="cccd" placeholder="Nhập 12 số CCCD" required />
+    </div>
+    <div>
+      <label>Số điện thoại *</label>
+      <input name="phone" placeholder="VD: 0905123456" required />
+    </div>
+    <div>
+      <label>Ngày sinh</label>
+      <input type="date" name="dob" />
+    </div>
+    <div style="grid-column: span 2;">
+      <label>Quê quán</label>
+      <input name="hometown" placeholder="VD: Quảng Nam" />
+    </div>
+    <div style="grid-column: span 2; display:flex; align-items:flex-end; justify-content:flex-end;">
+      <button class="btn btn-primary" type="submit">Lưu hồ sơ</button>
+    </div>
+  </form>
+</div>
+
+<div id="edit-tenant-panel" class="card collapsible-panel" style="border-color:#93c5fd;">
+  <h2 id="edit-tenant-title">Chỉnh sửa thông tin khách thuê</h2>
+  <form id="edit-tenant-form" method="post" class="form-grid">
+    {% csrf_token %}
+    <div>
+      <label>Họ và tên *</label>
+      <input id="edit-tenant-name" name="full_name" required />
+    </div>
+    <div>
+      <label>Số CCCD / CMND *</label>
+      <input id="edit-tenant-cccd" name="cccd" required />
+    </div>
+    <div>
+      <label>Số điện thoại *</label>
+      <input id="edit-tenant-phone" name="phone" required />
+    </div>
+    <div>
+      <label>Ngày sinh</label>
+      <input id="edit-tenant-dob" type="date" name="dob" />
+    </div>
+    <div style="grid-column: span 2;">
+      <label>Quê quán</label>
+      <input id="edit-tenant-hometown" name="hometown" />
+    </div>
+    <div style="grid-column: span 2; display:flex; align-items:flex-end; justify-content:flex-end; gap:8px;">
+      <button type="button" id="btn-cancel-edit-tenant" class="btn btn-outline">Hủy</button>
+      <button class="btn btn-primary" type="submit">Cập nhật</button>
+    </div>
+  </form>
+</div>
+
+<div class="toolbar">
+  <form method="get" class="actions" style="flex:1;">
+    <input name="q" value="{{ keyword }}" placeholder="Tìm theo họ tên, CCCD, số điện thoại..." style="max-width:340px; padding:7px 11px; background:var(--surface-soft);" />
+    <button class="btn btn-outline btn-sm" type="submit">Tìm kiếm</button>
+    {% if keyword %}
+      <a class="btn btn-outline btn-sm" href="{% url 'phongtro:tenants' %}">Xóa lọc</a>
+    {% endif %}
+  </form>
+</div>
+
+<div class="card" style="padding:0; overflow:hidden;">
+  {% if tenants %}
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Họ và tên</th>
+            <th>Số CCCD</th>
+            <th>Số điện thoại</th>
+            <th>Quê quán</th>
+            <th>Ngày sinh</th>
+            <th>Phòng đang ở</th>
+            <th>Thao tác</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for t in tenants %}
+          <tr>
+            <td><strong>{{ t.full_name }}</strong></td>
+            <td>{{ t.cccd }}</td>
+            <td>{{ t.phone }}</td>
+            <td>{{ t.hometown|default:"—" }}</td>
+            <td>{% if t.dob %}{{ t.dob|date:"d/m/Y" }}{% else %}—{% endif %}</td>
+            <td>
+              {% if t.current_room %}
+                <span class="badge badge-blue">Phòng {{ t.current_room }}</span>
+              {% else %}
+                <span class="badge badge-gray">Chưa thuê phòng</span>
+              {% endif %}
+            </td>
+            <td>
+              <div class="actions">
+                <button
+                  type="button"
+                  class="btn btn-outline btn-sm js-edit-tenant"
+                  data-url="{% url 'phongtro:tenant_edit' t.id %}"
+                  data-name="{{ t.full_name }}"
+                  data-cccd="{{ t.cccd }}"
+                  data-phone="{{ t.phone }}"
+                  data-hometown="{{ t.hometown }}"
+                  data-dob="{% if t.dob %}{{ t.dob|date:'Y-m-d' }}{% endif %}"
+                >
+                  Sửa
+                </button>
+                <form method="post" action="{% url 'phongtro:tenant_delete' t.id %}" onsubmit="return confirm('Xóa vĩnh viễn khách thuê {{ t.full_name }}?');">
+                  {% csrf_token %}
+                  <button class="btn btn-danger btn-sm" type="submit">Xóa</button>
+                </form>
+              </div>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <div class="empty-state">
+      <p style="font-weight:600; color:var(--text); margin-bottom:4px;">Chưa có khách thuê nào</p>
+      <p style="font-size:0.88rem;">Bấm <strong>+ Thêm khách thuê</strong> để tạo hồ sơ mới.</p>
+    </div>
+  {% endif %}
+</div>
+
+<script>
+document.addEventListener("DOMContentLoaded", () => {
+  const addBtn = document.getElementById("toggle-add-tenant");
+  const addPanel = document.getElementById("add-tenant-panel");
+  if (addBtn && addPanel) {
+    addBtn.addEventListener("click", () => addPanel.classList.toggle("open"));
+  }
+
+  const editPanel = document.getElementById("edit-tenant-panel");
+  const editForm = document.getElementById("edit-tenant-form");
+  const editTitle = document.getElementById("edit-tenant-title");
+  const cancelEditBtn = document.getElementById("btn-cancel-edit-tenant");
+
+  document.querySelectorAll(".js-edit-tenant").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      editForm.action = btn.dataset.url;
+      editTitle.textContent = `Chỉnh sửa khách thuê: ${btn.dataset.name}`;
+      document.getElementById("edit-tenant-name").value = btn.dataset.name || "";
+      document.getElementById("edit-tenant-cccd").value = btn.dataset.cccd || "";
+      document.getElementById("edit-tenant-phone").value = btn.dataset.phone || "";
+      document.getElementById("edit-tenant-hometown").value = btn.dataset.hometown || "";
+      document.getElementById("edit-tenant-dob").value = btn.dataset.dob || "";
+      editPanel.classList.add("open");
+      editPanel.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    });
+  });
+
+  if (cancelEditBtn && editPanel) {
+    cancelEditBtn.addEventListener("click", () => editPanel.classList.remove("open"));
+  }
+});
+</script>
+{% endblock %}

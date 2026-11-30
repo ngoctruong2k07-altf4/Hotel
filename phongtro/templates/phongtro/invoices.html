@@ -1,0 +1,1234 @@
+{% extends "phongtro/base.html" %}
+{% load vnd_filters %}
+{% block title %}Hóa đơn & Điện nước{% endblock %}
+{% block content %}
+<style>
+  /* Thanh tìm kiếm trên cùng */
+  .inv-top-search {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 18px;
+  }
+  .inv-search-box {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    background: #fff;
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    padding: 7px 14px;
+    width: 340px;
+  }
+  .inv-search-box input {
+    border: none;
+    outline: none;
+    padding: 0;
+    background: transparent;
+    font-size: 0.86rem;
+    box-shadow: none !important;
+  }
+
+  /* Header & bộ chuyển tháng */
+  .inv-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 16px;
+    margin-bottom: 14px;
+  }
+  .inv-header h1 {
+    font-size: 1.55rem;
+    font-weight: 700;
+    margin: 0 0 4px;
+  }
+  .inv-summary-line {
+    font-size: 0.87rem;
+    color: var(--text-secondary);
+  }
+  .inv-summary-line strong {
+    color: var(--text);
+    font-weight: 700;
+  }
+  .month-switcher {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .month-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 7px 13px;
+    border-radius: 9px;
+    border: 1px solid var(--border);
+    background: #fff;
+    color: var(--text);
+    font-size: 0.84rem;
+    font-weight: 600;
+    text-decoration: none;
+    transition: all 0.15s ease;
+  }
+  .month-btn:hover {
+    background: var(--surface-soft);
+    border-color: #cbd5e1;
+  }
+  .month-picker-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 5px 12px;
+    border-radius: 9px;
+    border: 1px solid var(--border);
+    background: #fff;
+  }
+  .month-picker-pill input[type="month"] {
+    border: none;
+    padding: 2px 0;
+    font-weight: 600;
+    font-size: 0.85rem;
+    background: transparent;
+    box-shadow: none !important;
+    width: auto;
+  }
+
+  /* Tabs Theo phòng / Tất cả hóa đơn */
+  .inv-tabs {
+    display: flex;
+    gap: 24px;
+    border-bottom: 1px solid var(--border);
+    margin-bottom: 18px;
+  }
+  .inv-tab {
+    padding: 10px 2px;
+    font-size: 0.92rem;
+    font-weight: 600;
+    color: var(--muted);
+    text-decoration: none;
+    border-bottom: 2px solid transparent;
+    margin-bottom: -1px;
+    transition: color 0.15s ease;
+  }
+  .inv-tab:hover {
+    color: var(--text);
+  }
+  .inv-tab.active {
+    color: var(--primary);
+    border-bottom-color: var(--primary);
+  }
+
+  /* Filter pills có số đếm */
+  .inv-filter-pills {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 14px;
+  }
+  .inv-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 6px 13px;
+    border-radius: 999px;
+    border: 1px solid var(--border);
+    background: #fff;
+    color: var(--text-secondary);
+    font-size: 0.83rem;
+    font-weight: 600;
+    text-decoration: none;
+    transition: all 0.15s ease;
+  }
+  .inv-pill:hover {
+    border-color: #cbd5e1;
+    background: var(--surface-soft);
+  }
+  .inv-pill-count {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 20px;
+    height: 20px;
+    padding: 0 6px;
+    border-radius: 999px;
+    font-size: 0.74rem;
+    font-weight: 700;
+    background: #f1f5f9;
+    color: #475569;
+  }
+  .inv-pill.active {
+    background: var(--primary);
+    border-color: var(--primary);
+    color: #fff;
+  }
+  .inv-pill.active .inv-pill-count {
+    background: rgba(255, 255, 255, 0.25);
+    color: #fff;
+  }
+
+  /* Bảng theo phòng */
+  .meter-pill {
+    display: inline-flex;
+    align-items: center;
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: #dcfce7;
+    color: #15803d;
+    font-size: 0.79rem;
+    font-weight: 700;
+    cursor: pointer;
+    border: 1px solid #bbf7d0;
+  }
+  .meter-pill:hover {
+    background: #bbf7d0;
+  }
+  .inv-code-link {
+    background: transparent;
+    border: none;
+    padding: 0;
+    color: var(--primary);
+    font-weight: 700;
+    font-size: 0.86rem;
+    cursor: pointer;
+    text-decoration: none;
+  }
+  .inv-code-link:hover {
+    text-decoration: underline;
+  }
+  .debt-red {
+    color: #dc2626;
+    font-weight: 700;
+  }
+
+  /* Modal Xem / Gửi hóa đơn */
+  .receipt-modal-box {
+    background: #fff;
+    border-radius: 16px;
+    width: 100%;
+    max-width: 680px;
+    max-height: 92vh;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    box-shadow: 0 24px 60px rgba(15, 23, 42, 0.28);
+  }
+  .receipt-modal-top {
+    padding: 14px 20px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .receipt-contact-bar {
+    padding: 10px 20px;
+    background: #fafafa;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+    font-size: 0.85rem;
+  }
+  .room-theme-pill {
+    background: var(--primary-light);
+    color: var(--primary);
+    font-weight: 700;
+    padding: 3px 10px;
+    border-radius: 999px;
+    font-size: 0.8rem;
+  }
+  .zalo-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 4px 11px;
+    border-radius: 8px;
+    border: 1px solid #e2e8f0;
+    background: #fff;
+    color: #0f172a;
+    font-weight: 600;
+    font-size: 0.81rem;
+    text-decoration: none;
+  }
+  .zalo-chip:hover {
+    background: #f1f5f9;
+  }
+  .receipt-subtabs {
+    display: flex;
+    gap: 20px;
+    padding: 0 20px;
+    border-bottom: 1px solid var(--border);
+    background: #fff;
+  }
+  .receipt-subtab {
+    padding: 10px 2px;
+    border: none;
+    background: transparent;
+    font-size: 0.86rem;
+    font-weight: 600;
+    color: var(--muted);
+    border-bottom: 2px solid transparent;
+    cursor: pointer;
+  }
+  .receipt-subtab.active {
+    color: var(--primary);
+    border-bottom-color: var(--primary);
+  }
+  .receipt-scroll-body {
+    padding: 18px 20px;
+    overflow-y: auto;
+    background: #f8fafc;
+    flex: 1;
+  }
+  /* Phiếu Thông báo thanh toán */
+  .paper-bill {
+    background: #fff;
+    border-radius: 12px;
+    border: 1px solid #e2e8f0;
+    border-top: 6px solid var(--primary);
+    padding: 22px 24px;
+    box-shadow: 0 4px 14px rgba(15, 23, 42, 0.05);
+  }
+  .paper-bill-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    margin-bottom: 18px;
+  }
+  .paper-meta-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+    font-size: 0.84rem;
+    margin-bottom: 18px;
+    padding-bottom: 14px;
+    border-bottom: 1px solid #f1f5f9;
+  }
+  .paper-meta-row {
+    display: flex;
+    justify-content: space-between;
+    margin-bottom: 5px;
+  }
+  .paper-meta-row span:first-child {
+    color: #64748b;
+  }
+  .paper-table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-bottom: 16px;
+  }
+  .paper-table th {
+    background: #f5f5f4;
+    color: #57534e;
+    font-size: 0.74rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    padding: 8px 10px;
+    border-bottom: 1px solid #e7e5e4;
+  }
+  .paper-table td {
+    padding: 9px 10px;
+    border-bottom: 1px solid #f1f5f9;
+    font-size: 0.85rem;
+  }
+  .paper-totals {
+    margin-left: auto;
+    width: 310px;
+    font-size: 0.86rem;
+  }
+  .paper-total-line {
+    display: flex;
+    justify-content: space-between;
+    margin-bottom: 6px;
+  }
+  .paper-words {
+    text-align: right;
+    font-style: italic;
+    font-size: 0.78rem;
+    color: #64748b;
+    margin-top: 6px;
+  }
+  .receipt-modal-footer {
+    padding: 12px 20px;
+    border-top: 1px solid var(--border);
+    background: #fff;
+    display: flex;
+    justify-content: flex-end;
+    align-items: center;
+    gap: 8px;
+  }
+</style>
+
+<!-- Thanh tìm kiếm trên cùng -->
+<div class="inv-top-search">
+  <form method="get" class="inv-search-box">
+    <input type="hidden" name="month" value="{{ selected_month }}" />
+    <input type="hidden" name="tab" value="{{ active_tab }}" />
+    {% if room_filter != 'all' %}<input type="hidden" name="filter" value="{{ room_filter }}" />{% endif %}
+    <i data-lucide="search" style="width:15px; height:15px; color:#94a3b8;"></i>
+    <input name="q" value="{{ keyword }}" placeholder="Tìm phòng, khách, SĐT, mã hóa đơn..." />
+  </form>
+  {% if keyword %}
+    <a class="btn btn-outline btn-sm" href="{% url 'phongtro:invoices' %}?month={{ selected_month }}&tab={{ active_tab }}">Xóa tìm kiếm</a>
+  {% endif %}
+</div>
+
+<!-- Tiêu đề + Tóm tắt + Chuyển tháng -->
+<div class="inv-header">
+  <div>
+    <h1>Hóa đơn</h1>
+    <div class="inv-summary-line">
+      Phải thu <strong>{{ summary.receivable|vnd }}</strong>
+      · đã thu <strong style="color:#16a34a;">{{ summary.collected|vnd }}</strong>
+      · còn lại <strong style="color:#dc2626;">{{ summary.remaining|vnd }}</strong>
+      · <strong>{{ summary.active_rooms }}</strong> phòng đang thuê
+    </div>
+  </div>
+
+  <div class="month-switcher">
+    <a class="month-btn" href="{% url 'phongtro:invoices' %}?month={{ prev_month }}&tab={{ active_tab }}">
+      &larr; Tháng trước
+    </a>
+    <form method="get" class="month-picker-pill">
+      <input type="hidden" name="tab" value="{{ active_tab }}" />
+      <input type="month" name="month" value="{{ selected_month }}" onchange="this.form.submit()" />
+    </form>
+    <a class="month-btn" href="{% url 'phongtro:invoices' %}?month={{ next_month }}&tab={{ active_tab }}">
+      Tháng sau &rarr;
+    </a>
+  </div>
+</div>
+
+<!-- Tabs: Theo phòng / Tất cả hóa đơn -->
+<div class="inv-tabs">
+  <a class="inv-tab {% if active_tab == 'rooms' %}active{% endif %}" href="{% url 'phongtro:invoices' %}?month={{ selected_month }}&tab=rooms">
+    Theo phòng
+  </a>
+  <a class="inv-tab {% if active_tab == 'all' %}active{% endif %}" href="{% url 'phongtro:invoices' %}?month={{ selected_month }}&tab=all">
+    Tất cả hóa đơn
+  </a>
+</div>
+
+{% if active_tab == 'rooms' %}
+  <!-- TAB 1: THEO PHÒNG -->
+  <div class="card" style="padding:20px;">
+    <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:12px; margin-bottom:14px;">
+      <div>
+        <h2 style="margin:0 0 3px; font-size:1.05rem;">Từng phòng đang ở đâu</h2>
+        <p style="font-size:0.83rem; color:var(--muted); margin:0;">
+          Bấm thẳng vào ô cần làm. Mỗi phòng theo chu kỳ tính tiền của hợp đồng phòng đó ({{ month_label_vi }}).
+        </p>
+      </div>
+      <div class="actions">
+        <button id="btn-open-bulk-meter" type="button" class="btn btn-outline btn-sm">
+          <i data-lucide="droplets"></i> Ghi chỉ số hàng loạt
+        </button>
+        {% if summary.count_unsent > 0 %}
+          <form method="post" action="{% url 'phongtro:invoice_bulk_send' %}" onsubmit="return confirm('Đánh dấu gửi tất cả {{ summary.count_unsent }} hóa đơn chưa gửi của {{ month_label_vi }}?');">
+            {% csrf_token %}
+            <input type="hidden" name="billing_month" value="{{ selected_month }}" />
+            <button type="submit" class="btn btn-primary btn-sm">
+              <i data-lucide="send"></i> Gửi {{ summary.count_unsent }} hóa đơn
+            </button>
+          </form>
+        {% endif %}
+      </div>
+    </div>
+
+    <!-- Filter Pills -->
+    <div class="inv-filter-pills">
+      <a class="inv-pill {% if room_filter == 'all' %}active{% endif %}" href="{% url 'phongtro:invoices' %}?month={{ selected_month }}&tab=rooms&filter=all">
+        Tất cả <span class="inv-pill-count">{{ summary.count_all }}</span>
+      </a>
+      <a class="inv-pill {% if room_filter == 'missing' %}active{% endif %}" href="{% url 'phongtro:invoices' %}?month={{ selected_month }}&tab=rooms&filter=missing">
+        Thiếu chỉ số <span class="inv-pill-count">{{ summary.count_missing }}</span>
+      </a>
+      <a class="inv-pill {% if room_filter == 'unsent' %}active{% endif %}" href="{% url 'phongtro:invoices' %}?month={{ selected_month }}&tab=rooms&filter=unsent">
+        Chưa gửi <span class="inv-pill-count">{{ summary.count_unsent }}</span>
+      </a>
+      <a class="inv-pill {% if room_filter == 'unpaid' %}active{% endif %}" href="{% url 'phongtro:invoices' %}?month={{ selected_month }}&tab=rooms&filter=unpaid">
+        Còn nợ <span class="inv-pill-count">{{ summary.count_unpaid }}</span>
+      </a>
+    </div>
+
+    {% if filtered_room_rows %}
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Phòng</th>
+              <th>Kỳ tính tiền</th>
+              <th>Chỉ số</th>
+              <th>Hóa đơn</th>
+              <th style="text-align:right;">Số tiền</th>
+              <th style="text-align:right;">Đã thu</th>
+              <th style="text-align:right;">Công nợ</th>
+              <th style="text-align:center;">Gửi</th>
+              <th style="text-align:center;">Thu</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for row in filtered_room_rows %}
+            <tr>
+              <td>
+                <div style="font-weight:700; color:var(--text);">{{ row.contract.room.code }}</div>
+                <div style="font-size:0.8rem; color:var(--muted);">{{ row.contract.tenant.full_name }}</div>
+              </td>
+              <td style="font-size:0.85rem; color:var(--text-secondary);">{{ period_short }}</td>
+              <td>
+                {% if row.invoice %}
+                  <button
+                    type="button"
+                    class="meter-pill js-open-single-meter"
+                    data-cid="{{ row.contract.id }}"
+                    data-room="{{ row.contract.room.code }}"
+                    data-tenant="{{ row.contract.tenant.full_name }}"
+                    data-eold="{{ row.invoice.elec_old }}"
+                    data-enew="{{ row.invoice.elec_new }}"
+                    data-wold="{{ row.invoice.water_old }}"
+                    data-wnew="{{ row.invoice.water_new }}"
+                    data-fee="{{ row.invoice.service_fee }}"
+                    title="Bấm để sửa lại chỉ số điện nước"
+                  >
+                    {{ row.invoice.elec_used }} kWh · {{ row.invoice.water_used }} m3
+                  </button>
+                {% else %}
+                  <button
+                    type="button"
+                    class="btn btn-outline btn-sm js-open-single-meter"
+                    data-cid="{{ row.contract.id }}"
+                    data-room="{{ row.contract.room.code }}"
+                    data-tenant="{{ row.contract.tenant.full_name }}"
+                    data-eold="{{ row.default_elec_old }}"
+                    data-enew=""
+                    data-wold="{{ row.default_water_old }}"
+                    data-wnew=""
+                    data-fee="100000"
+                  >
+                    Ghi chỉ số
+                  </button>
+                {% endif %}
+              </td>
+              <td>
+                {% if row.invoice %}
+                  <button
+                    type="button"
+                    class="inv-code-link js-open-receipt"
+                    data-id="{{ row.invoice.id }}"
+                    data-code="{{ row.invoice.invoice_code }}"
+                    data-room="{{ row.contract.room.code }}"
+                    data-occupants="{{ row.contract.total_occupants }}"
+                    data-tenant="{{ row.contract.tenant.full_name }}"
+                    data-phone="{{ row.contract.tenant.phone }}"
+                    data-deposit="{{ row.contract.deposit }}"
+                    data-issued="{{ row.invoice.created_at|date:'d/m/Y' }}"
+                    data-due="{{ row.invoice.due_date|date:'d/m/Y' }}"
+                    data-period-label="{{ invoice_period_label }}"
+                    data-period-full="{{ period_full }}"
+                    data-room-price="{{ row.invoice.room_price }}"
+                    data-service-fee="{{ row.invoice.service_fee }}"
+                    data-eold="{{ row.invoice.elec_old }}"
+                    data-enew="{{ row.invoice.elec_new }}"
+                    data-eused="{{ row.invoice.elec_used }}"
+                    data-eprice="{{ row.invoice.elec_unit_price }}"
+                    data-ecost="{{ row.invoice.elec_cost }}"
+                    data-wold="{{ row.invoice.water_old }}"
+                    data-wnew="{{ row.invoice.water_new }}"
+                    data-wused="{{ row.invoice.water_used }}"
+                    data-wprice="{{ row.invoice.water_unit_price }}"
+                    data-wcost="{{ row.invoice.water_cost }}"
+                    data-total="{{ row.invoice.total_amount }}"
+                    data-prev-debt="{{ row.prev_debt }}"
+                    data-grand-total="{{ row.invoice.total_amount|add:row.prev_debt }}"
+                    data-qr="{{ row.invoice.vietqr_url }}"
+                    data-bank="{% if row.contract.room.owner and row.contract.room.owner.profile %}{{ row.contract.room.owner.profile.bank_code }}{% endif %}"
+                    data-account="{% if row.contract.room.owner and row.contract.room.owner.profile %}{{ row.contract.room.owner.profile.bank_account }}{% endif %}"
+                    data-accname="{% if row.contract.room.owner and row.contract.room.owner.profile %}{{ row.contract.room.owner.profile.bank_account_name|default:row.contract.room.owner.profile.full_name }}{% endif %}"
+                    data-brand="{% if row.contract.room.owner and row.contract.room.owner.profile and row.contract.room.owner.profile.business_name %}{{ row.contract.room.owner.profile.business_name }}{% else %}QL PHÒNG TRỌ{% endif %}"
+                    data-landlord="{% if row.contract.room.owner and row.contract.room.owner.profile %}{{ row.contract.room.owner.profile.full_name|default:row.contract.room.owner.username }}{% else %}Chủ nhà trọ{% endif %}"
+                    data-address="{{ row.contract.room.address|default:row.contract.room.district }}"
+                    data-content="{{ row.invoice.transfer_content }}"
+                    data-sent-url="{% url 'phongtro:invoice_mark_sent' row.invoice.id %}"
+                    data-is-sent="{% if row.invoice.is_sent %}1{% else %}0{% endif %}"
+                  >
+                    {{ row.invoice.invoice_code }}
+                  </button>
+                {% else %}
+                  <span style="font-size:0.82rem; color:var(--muted);">Chưa lập</span>
+                {% endif %}
+              </td>
+              <td style="text-align:right; font-weight:600;">{{ row.amount|vnd }}</td>
+              <td style="text-align:right; color:{% if row.paid_amt > 0 %}#16a34a{% else %}var(--muted){% endif %}; font-weight:600;">
+                {% if row.paid_amt > 0 %}{{ row.paid_amt|vnd }}{% else %}-{% endif %}
+              </td>
+              <td style="text-align:right;">
+                {% if row.debt_amt > 0 %}
+                  <span class="debt-red">{{ row.debt_amt|vnd }}</span>
+                {% else %}
+                  <span style="color:#16a34a; font-weight:600;">0 đ</span>
+                {% endif %}
+              </td>
+              <td style="text-align:center;">
+                {% if row.invoice %}
+                  {% if row.invoice.is_sent %}
+                    <button type="button" class="btn btn-outline btn-sm js-trigger-receipt" data-inv-id="{{ row.invoice.id }}" style="color:#16a34a; border-color:#bbf7d0; background:#f0fdf4;">
+                      Đã gửi
+                    </button>
+                  {% else %}
+                    <button type="button" class="btn btn-outline btn-sm js-trigger-receipt" data-inv-id="{{ row.invoice.id }}">
+                      Gửi
+                    </button>
+                  {% endif %}
+                {% else %}
+                  <span style="color:var(--muted);">—</span>
+                {% endif %}
+              </td>
+              <td style="text-align:center;">
+                {% if row.invoice %}
+                  {% if row.invoice.status == 'Đã thanh toán' %}
+                    <span class="badge badge-green">Đã thu</span>
+                  {% else %}
+                    <form method="post" action="{% url 'phongtro:invoice_pay' row.invoice.id %}" onsubmit="return confirm('Xác nhận đã thu {{ row.invoice.total_amount|vnd }} của phòng {{ row.contract.room.code }}?');">
+                      {% csrf_token %}
+                      <input type="hidden" name="tab" value="rooms" />
+                      <button type="submit" class="btn btn-outline btn-sm">
+                        {% if row.invoice.tenant_reported_paid %}Duyệt CK{% else %}Thu{% endif %}
+                      </button>
+                    </form>
+                  {% endif %}
+                {% else %}
+                  <span style="color:var(--muted);">—</span>
+                {% endif %}
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <div class="empty-state" style="padding:32px;">
+        <p style="font-weight:600; color:var(--text); margin-bottom:4px;">Không có phòng nào trong mục này</p>
+        <p style="font-size:0.86rem;">Hãy chọn thẻ lọc khác hoặc kiểm tra danh sách hợp đồng đang hiệu lực.</p>
+      </div>
+    {% endif %}
+  </div>
+
+{% else %}
+  <!-- TAB 2: TẤT CẢ HÓA ĐƠN -->
+  <div class="toolbar">
+    <div class="actions">
+      <a class="btn btn-outline btn-sm" href="{% url 'phongtro:invoice_export' %}">
+        <i data-lucide="download"></i> Xuất CSV
+      </a>
+    </div>
+    <form id="bulk-delete-form" method="post" action="{% url 'phongtro:invoice_bulk_delete' %}" class="actions">
+      {% csrf_token %}
+      <div id="bulk-delete-inputs"></div>
+      <button id="btn-bulk-delete" type="submit" class="btn btn-danger btn-sm" style="display:none;">
+        Xóa đã chọn (0)
+      </button>
+    </form>
+  </div>
+
+  <div class="card" style="padding:0; overflow:hidden;">
+    {% if all_invoices %}
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th style="width:36px; text-align:center;">
+                <input type="checkbox" id="select-all-invoices" title="Chọn tất cả" />
+              </th>
+              <th>Mã HĐ</th>
+              <th>Tháng</th>
+              <th>Phòng</th>
+              <th>Khách thuê</th>
+              <th>Tiền phòng</th>
+              <th>Điện</th>
+              <th>Nước</th>
+              <th>Dịch vụ</th>
+              <th>Tổng cộng</th>
+              <th>Trạng thái</th>
+              <th>Thao tác</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for inv in all_invoices %}
+            <tr>
+              <td style="text-align:center;">
+                <input type="checkbox" class="js-invoice-check" value="{{ inv.id }}" />
+              </td>
+              <td><strong style="color:var(--primary);">{{ inv.invoice_code }}</strong></td>
+              <td>{{ inv.billing_month }}</td>
+              <td><strong>{{ inv.contract.room.code }}</strong></td>
+              <td>{{ inv.contract.tenant.full_name }}</td>
+              <td>{{ inv.room_price|vnd }}</td>
+              <td>{{ inv.elec_used }} kWh</td>
+              <td>{{ inv.water_used }} m³</td>
+              <td>{{ inv.service_fee|vnd }}</td>
+              <td><strong>{{ inv.total_amount|vnd }}</strong></td>
+              <td>
+                {% if inv.status == 'Đã thanh toán' %}
+                  <span class="badge badge-green">Đã thanh toán</span>
+                {% elif inv.tenant_reported_paid %}
+                  <span class="badge badge-blue">Khách báo CK</span>
+                {% else %}
+                  <span class="badge badge-amber">Chưa thanh toán</span>
+                {% endif %}
+              </td>
+              <td>
+                <div class="actions">
+                  {% if inv.status == 'Chưa thanh toán' %}
+                    <form method="post" action="{% url 'phongtro:invoice_pay' inv.id %}">
+                      {% csrf_token %}
+                      <input type="hidden" name="tab" value="all" />
+                      <button class="btn btn-primary btn-sm" type="submit">Thu</button>
+                    </form>
+                  {% endif %}
+                  <a class="btn btn-outline btn-sm" href="{% url 'phongtro:invoice_print' inv.id %}" target="_blank">In</a>
+                  <form method="post" action="{% url 'phongtro:invoice_delete' inv.id %}" onsubmit="return confirm('Xóa vĩnh viễn hóa đơn {{ inv.invoice_code }}?');">
+                    {% csrf_token %}
+                    <button class="btn btn-danger btn-sm" type="submit">Xóa</button>
+                  </form>
+                </div>
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <div class="empty-state">Chưa có hóa đơn nào trong hệ thống.</div>
+    {% endif %}
+  </div>
+{% endif %}
+
+<!-- MODAL 1: GHI CHỈ SỐ ĐIỆN NƯỚC (ĐƠN LẺ HOẶC HÀNG LOẠT) -->
+<div id="meter-modal" class="ui-modal-backdrop" role="dialog" aria-modal="true">
+  <div class="ui-modal-box" style="max-width:760px; max-height:90vh; display:flex; flex-direction:column; padding:0; overflow:hidden;">
+    <div style="padding:16px 20px; border-bottom:1px solid var(--border); display:flex; justify-content:space-between; align-items:center;">
+      <div>
+        <h3 id="meter-modal-title" style="margin:0; font-size:1.05rem;">Ghi chỉ số điện nước — {{ month_label_vi }}</h3>
+        <div style="font-size:0.8rem; color:var(--muted);">Chỉ số cũ được tự động lấy từ kỳ trước. Nhập chỉ số mới để tự lập hóa đơn.</div>
+      </div>
+      <button id="meter-modal-close" type="button" class="toast-close" style="font-size:22px;">&times;</button>
+    </div>
+
+    <form method="post" action="{% url 'phongtro:invoice_bulk_create' %}" style="display:flex; flex-direction:column; overflow:hidden; flex:1;">
+      {% csrf_token %}
+      <input type="hidden" name="billing_month" value="{{ selected_month }}" />
+
+      <div style="padding:12px 20px; background:#f8fafc; border-bottom:1px solid var(--border); display:flex; gap:14px; align-items:center;">
+        <div style="display:flex; align-items:center; gap:6px; font-size:0.83rem;">
+          <span>Đơn giá điện:</span>
+          <input type="number" name="elec_unit_price" value="3500" step="100" style="width:95px; padding:5px 8px;" />
+          <span>đ/kWh</span>
+        </div>
+        <div style="display:flex; align-items:center; gap:6px; font-size:0.83rem;">
+          <span>Đơn giá nước:</span>
+          <input type="number" name="water_unit_price" value="20000" step="1000" style="width:95px; padding:5px 8px;" />
+          <span>đ/m³</span>
+        </div>
+      </div>
+
+      <div style="padding:14px 20px; overflow-y:auto; flex:1;">
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Phòng</th>
+                <th>Điện cũ</th>
+                <th>Điện mới</th>
+                <th>Nước cũ</th>
+                <th>Nước mới</th>
+                <th>Phí dịch vụ (đ)</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for r in all_room_rows %}
+              <tr class="js-meter-row" data-cid="{{ r.contract.id }}">
+                <td>
+                  <input type="hidden" name="contract_ids" value="{{ r.contract.id }}" />
+                  <strong>{{ r.contract.room.code }}</strong>
+                  <div style="font-size:0.78rem; color:var(--muted);">{{ r.contract.tenant.full_name }}</div>
+                </td>
+                <td>
+                  <input type="number" name="elec_old_{{ r.contract.id }}" value="{{ r.default_elec_old }}" min="0" style="width:82px; padding:6px 8px;" />
+                </td>
+                <td>
+                  <input type="number" name="elec_new_{{ r.contract.id }}" value="{% if r.invoice %}{{ r.invoice.elec_new }}{% endif %}" placeholder="Nhập..." min="0" style="width:90px; padding:6px 8px; border-color:#93c5fd;" />
+                </td>
+                <td>
+                  <input type="number" name="water_old_{{ r.contract.id }}" value="{{ r.default_water_old }}" min="0" style="width:82px; padding:6px 8px;" />
+                </td>
+                <td>
+                  <input type="number" name="water_new_{{ r.contract.id }}" value="{% if r.invoice %}{{ r.invoice.water_new }}{% endif %}" placeholder="Nhập..." min="0" style="width:90px; padding:6px 8px; border-color:#93c5fd;" />
+                </td>
+                <td>
+                  <input type="number" name="service_fee_{{ r.contract.id }}" value="{% if r.invoice %}{{ r.invoice.service_fee }}{% else %}100000{% endif %}" step="10000" min="0" style="width:105px; padding:6px 8px;" />
+                </td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div style="padding:12px 20px; border-top:1px solid var(--border); display:flex; justify-content:flex-end; gap:8px; background:#fff;">
+        <button id="meter-modal-cancel" type="button" class="btn btn-outline">Đóng</button>
+        <button type="submit" class="btn btn-primary">
+          <i data-lucide="save"></i> Lưu chỉ số & Lập hóa đơn
+        </button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- MODAL 2: GỬI HÓA ĐƠN & THÔNG BÁO THANH TOÁN -->
+<div id="receipt-modal" class="ui-modal-backdrop" role="dialog" aria-modal="true">
+  <div class="receipt-modal-box">
+    <div class="receipt-modal-top">
+      <strong id="rcp-modal-header" style="font-size:1.05rem;">Gửi hóa đơn HD-IV-00001</strong>
+      <button id="rcp-modal-close" type="button" class="toast-close" style="font-size:22px;">&times;</button>
+    </div>
+
+    <div class="receipt-contact-bar">
+      <span id="rcp-room-badge" class="room-theme-pill">Phòng P101</span>
+      <strong id="rcp-tenant-name">Nguyễn Văn An</strong>
+      <a id="rcp-zalo-link" href="#" target="_blank" class="zalo-chip">
+        <i data-lucide="send" style="width:13px; height:13px;"></i>
+        <span id="rcp-zalo-text">Mở Zalo</span>
+      </a>
+      <a id="rcp-call-link" href="#" style="color:#475569; font-weight:600; text-decoration:none; margin-left:4px;">Gọi</a>
+    </div>
+
+    <div class="receipt-subtabs">
+      <button type="button" class="receipt-subtab active" data-rcp-tab="image">Ảnh hóa đơn</button>
+      <button type="button" class="receipt-subtab" data-rcp-tab="text">Tin nhắn chữ</button>
+    </div>
+
+    <div class="receipt-scroll-body">
+      <!-- Subtab 1: Ảnh hóa đơn -->
+      <div id="rcp-pane-image">
+        <div id="paper-bill-capture" class="paper-bill">
+          <div class="paper-bill-header">
+            <div>
+              <div id="pb-brand" style="font-weight:800; font-size:1.05rem; color:#0f172a;">QL PHÒNG TRỌ</div>
+              <div id="pb-landlord" style="font-size:0.82rem; color:#64748b;">Chủ nhà trọ</div>
+              <div id="pb-address" style="font-size:0.8rem; color:#64748b;"></div>
+            </div>
+            <div style="text-align:right;">
+              <div style="font-weight:800; font-size:1.25rem; color:#0f172a; letter-spacing:0.3px;">THÔNG BÁO THANH TOÁN</div>
+              <div id="pb-period-top" style="font-size:0.83rem; color:#64748b;">Kỳ hóa đơn: 11/2026</div>
+            </div>
+          </div>
+
+          <div class="paper-meta-grid">
+            <div>
+              <div class="paper-meta-row"><span>Phòng:</span><strong id="pb-room">P101 (1 người)</strong></div>
+              <div class="paper-meta-row"><span>Khách thuê:</span><strong id="pb-tenant">Nguyễn Văn An</strong></div>
+              <div class="paper-meta-row"><span>Số điện thoại:</span><span id="pb-phone">0900000000</span></div>
+              <div class="paper-meta-row"><span>Cọc đang giữ:</span><span id="pb-deposit">0 đ</span></div>
+            </div>
+            <div>
+              <div class="paper-meta-row"><span>Mã hóa đơn:</span><strong id="pb-code">HD-IV-00001</strong></div>
+              <div class="paper-meta-row"><span>Ngày phát hành:</span><span id="pb-issued">01/11/2026</span></div>
+              <div class="paper-meta-row"><span>Hạn thanh toán:</span><span id="pb-due">11/11/2026</span></div>
+              <div class="paper-meta-row"><span>Kỳ sử dụng:</span><span id="pb-period-full">01/11/2026 – 30/11/2026</span></div>
+            </div>
+          </div>
+
+          <table class="paper-table">
+            <thead>
+              <tr>
+                <th style="width:42px; text-align:left;">STT</th>
+                <th style="text-align:left;">KHOẢN MỤC</th>
+                <th style="text-align:right;">SỐ LƯỢNG</th>
+                <th style="text-align:right;">ĐƠN GIÁ</th>
+                <th style="text-align:right;">THÀNH TIỀN</th>
+              </tr>
+            </thead>
+            <tbody id="pb-items-body"></tbody>
+          </table>
+
+          <div class="paper-totals">
+            <div class="paper-total-line">
+              <span style="color:#64748b;">[1] Tổng tiền hóa đơn</span>
+              <strong id="pb-subtotal">0 đ</strong>
+            </div>
+            <div id="pb-prev-debt-row" class="paper-total-line" style="display:none;">
+              <span style="color:#64748b;">[2] Nợ kỳ trước</span>
+              <strong id="pb-prev-debt" style="color:#dc2626;">0 đ</strong>
+            </div>
+            <div class="paper-total-line" style="border-top:1px solid #e2e8f0; padding-top:8px; margin-top:6px; font-size:0.98rem;">
+              <strong>TỔNG PHẢI TRẢ</strong>
+              <strong id="pb-grand-total" style="color:#dc2626; font-size:1.08rem;">0 đ</strong>
+            </div>
+            <div id="pb-amount-words" class="paper-words"></div>
+          </div>
+
+          <div id="pb-qr-section" style="text-align:center; margin-top:20px; padding-top:16px; border-top:1px dashed #e2e8f0;">
+            <div style="font-weight:700; font-size:0.84rem; color:#0f172a; margin-bottom:8px;">QUÉT MÃ ĐỂ CHUYỂN KHOẢN</div>
+            <img id="pb-qr-img" src="" alt="QR thanh toán" style="width:180px; height:auto; border-radius:8px;" />
+            <div id="pb-bank-info" style="font-size:0.78rem; color:#64748b; margin-top:6px;"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Subtab 2: Tin nhắn chữ -->
+      <div id="rcp-pane-text" style="display:none;">
+        <textarea id="rcp-plain-text" rows="13" readonly style="width:100%; background:#fff; font-family:inherit; font-size:0.88rem; line-height:1.55; padding:14px; border-radius:10px; border:1px solid var(--border);"></textarea>
+      </div>
+    </div>
+
+    <div class="receipt-modal-footer">
+      <button id="rcp-btn-close-footer" type="button" class="btn btn-outline btn-sm">Đóng</button>
+      <button id="rcp-btn-copy-text" type="button" class="btn btn-outline btn-sm">
+        <i data-lucide="copy"></i> Sao chép chữ
+      </button>
+      <button id="rcp-btn-download-img" type="button" class="btn btn-outline btn-sm">
+        <i data-lucide="image"></i> Tải ảnh
+      </button>
+      <form id="rcp-mark-sent-form" method="post" action="#">
+        {% csrf_token %}
+        <button id="rcp-btn-mark-sent" type="submit" class="btn btn-primary btn-sm">
+          <i data-lucide="check-circle-2"></i> Đánh dấu đã gửi
+        </button>
+      </form>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
+<script>
+document.addEventListener("DOMContentLoaded", () => {
+  const fmtVnd = (n) => `${Math.max(0, Number(n || 0)).toLocaleString("vi-VN")} đ`;
+  const fmtNum = (n) => Number(n || 0).toLocaleString("vi-VN");
+
+  // Hàm đọc số tiền thành chữ tiếng Việt
+  const numberToVietnameseWords = (number) => {
+    number = Math.round(Number(number || 0));
+    if (number === 0) return "Không đồng";
+    const digits = ["không", "một", "hai", "ba", "bốn", "năm", "sáu", "bảy", "tám", "chín"];
+    const units = ["", "nghìn", "triệu", "tỷ"];
+    const readTriple = (num, full) => {
+      const h = Math.floor(num / 100);
+      const t = Math.floor((num % 100) / 10);
+      const u = num % 10;
+      let res = "";
+      if (h > 0 || full) {
+        res += digits[h] + " trăm ";
+        if (t === 0 && u > 0) res += "lẻ ";
+      }
+      if (t > 1) {
+        res += digits[t] + " mươi ";
+        if (u === 1) res += "mốt ";
+        else if (u === 5) res += "lăm ";
+        else if (u > 0) res += digits[u] + " ";
+      } else if (t === 1) {
+        res += "mười ";
+        if (u === 5) res += "lăm ";
+        else if (u > 0) res += digits[u] + " ";
+      } else if (u > 0) {
+        res += digits[u] + " ";
+      }
+      return res.trim();
+    };
+
+    let groups = [];
+    while (number > 0) {
+      groups.push(number % 1000);
+      number = Math.floor(number / 1000);
+    }
+    let parts = [];
+    for (let i = groups.length - 1; i >= 0; i--) {
+      if (groups[i] > 0) {
+        const chunk = readTriple(groups[i], i < groups.length - 1);
+        parts.push(`${chunk} ${units[i]}`.trim());
+      }
+    }
+    const sentence = parts.join(" ").trim() + " đồng";
+    return sentence.charAt(0).toUpperCase() + sentence.slice(1);
+  };
+
+  // 1. Modal Ghi chỉ số (đơn lẻ & hàng loạt)
+  const meterModal = document.getElementById("meter-modal");
+  const meterTitle = document.getElementById("meter-modal-title");
+  const meterRows = Array.from(document.querySelectorAll(".js-meter-row"));
+
+  const closeMeterModal = () => meterModal && meterModal.classList.remove("open");
+  document.getElementById("meter-modal-close")?.addEventListener("click", closeMeterModal);
+  document.getElementById("meter-modal-cancel")?.addEventListener("click", closeMeterModal);
+  meterModal?.addEventListener("click", (e) => {
+    if (e.target === meterModal) closeMeterModal();
+  });
+
+  document.getElementById("btn-open-bulk-meter")?.addEventListener("click", () => {
+    meterTitle.textContent = "Ghi chỉ số điện nước hàng loạt — {{ month_label_vi }}";
+    meterRows.forEach((tr) => (tr.style.display = "table-row"));
+    meterModal.classList.add("open");
+  });
+
+  document.querySelectorAll(".js-open-single-meter").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const cid = btn.dataset.cid;
+      meterTitle.textContent = `Ghi chỉ số Phòng ${btn.dataset.room} (${btn.dataset.tenant})`;
+      meterRows.forEach((tr) => {
+        tr.style.display = tr.dataset.cid === cid ? "table-row" : "none";
+      });
+      meterModal.classList.add("open");
+    });
+  });
+
+  // 2. Modal Gửi hóa đơn & Thông báo thanh toán
+  const rcpModal = document.getElementById("receipt-modal");
+  const closeRcpModal = () => rcpModal && rcpModal.classList.remove("open");
+
+  document.getElementById("rcp-modal-close")?.addEventListener("click", closeRcpModal);
+  document.getElementById("rcp-btn-close-footer")?.addEventListener("click", closeRcpModal);
+  rcpModal?.addEventListener("click", (e) => {
+    if (e.target === rcpModal) closeRcpModal();
+  });
+
+  const subtabBtns = Array.from(document.querySelectorAll(".receipt-subtab"));
+  const paneImg = document.getElementById("rcp-pane-image");
+  const paneTxt = document.getElementById("rcp-pane-text");
+
+  subtabBtns.forEach((btn) => {
+    btn.addEventListener("click", () => {
+      subtabBtns.forEach((b) => b.classList.remove("active"));
+      btn.classList.add("active");
+      const isImg = btn.dataset.rcpTab === "image";
+      paneImg.style.display = isImg ? "block" : "none";
+      paneTxt.style.display = isImg ? "none" : "block";
+    });
+  });
+
+  let currentReceiptFilename = "hoa_don.png";
+
+  const openReceiptFromBtn = (btn) => {
+    const d = btn.dataset;
+    currentReceiptFilename = `${d.code}_Phong_${d.room}.png`;
+
+    document.getElementById("rcp-modal-header").textContent = `Gửi hóa đơn ${d.code}`;
+    document.getElementById("rcp-room-badge").textContent = `Phòng ${d.room}`;
+    document.getElementById("rcp-tenant-name").textContent = d.tenant;
+
+    const cleanPhone = (d.phone || "").replace(/\D/g, "");
+    document.getElementById("rcp-zalo-text").textContent = `Mở Zalo ${d.phone}`;
+    document.getElementById("rcp-zalo-link").href = cleanPhone ? `https://zalo.me/${cleanPhone}` : "#";
+    document.getElementById("rcp-call-link").href = cleanPhone ? `tel:${cleanPhone}` : "#";
+
+    document.getElementById("pb-brand").textContent = d.brand || "QL PHÒNG TRỌ";
+    document.getElementById("pb-landlord").textContent = d.landlord;
+    document.getElementById("pb-address").textContent = d.address;
+    document.getElementById("pb-period-top").textContent = `Kỳ hóa đơn: ${d.periodLabel}`;
+    document.getElementById("pb-room").textContent = `${d.room} (${d.occupants} người)`;
+    document.getElementById("pb-tenant").textContent = d.tenant;
+    document.getElementById("pb-phone").textContent = d.phone;
+    document.getElementById("pb-deposit").textContent = fmtVnd(d.deposit);
+    document.getElementById("pb-code").textContent = d.code;
+    document.getElementById("pb-issued").textContent = d.issued;
+    document.getElementById("pb-due").textContent = d.due;
+    document.getElementById("pb-period-full").textContent = d.periodFull;
+
+    // Bảng khoản mục
+    const itemsBody = document.getElementById("pb-items-body");
+    itemsBody.innerHTML = `
+      <tr>
+        <td>1</td>
+        <td>Tiền phòng</td>
+        <td style="text-align:right;">1</td>
+        <td style="text-align:right; color:#64748b;">${fmtNum(d.roomPrice)}/kỳ</td>
+        <td style="text-align:right; font-weight:600;">${fmtVnd(d.roomPrice)}</td>
+      </tr>
+      <tr>
+        <td>2</td>
+        <td>Phí dịch vụ (rác, internet, vệ sinh)</td>
+        <td style="text-align:right;">1</td>
+        <td style="text-align:right; color:#64748b;">${fmtNum(d.serviceFee)}</td>
+        <td style="text-align:right; font-weight:600;">${fmtVnd(d.serviceFee)}</td>
+      </tr>
+      <tr>
+        <td>3</td>
+        <td>Tiền điện (${d.eused} kWh)</td>
+        <td style="text-align:right;">
+          <div>${d.eused}</div>
+          <div style="font-size:0.75rem; color:#64748b;">${d.eold} &rarr; ${d.enew}</div>
+        </td>
+        <td style="text-align:right; color:#64748b;">${fmtNum(d.eprice)}/kWh</td>
+        <td style="text-align:right; font-weight:600;">${fmtVnd(d.ecost)}</td>
+      </tr>
+      <tr>
+        <td>4</td>
+        <td>Tiền nước (${d.wused} m3)</td>
+        <td style="text-align:right;">
+          <div>${d.wused}</div>
+          <div style="font-size:0.75rem; color:#64748b;">${d.wold} &rarr; ${d.wnew}</div>
+        </td>
+        <td style="text-align:right; color:#64748b;">${fmtNum(d.wprice)}/m3</td>
+        <td style="text-align:right; font-weight:600;">${fmtVnd(d.wcost)}</td>
+      </tr>
+    `;
+
+    const prevDebt = Number(d.prevDebt || 0);
+    const grandTotal = Number(d.grandTotal || d.total || 0);
+    document.getElementById("pb-subtotal").textContent = fmtVnd(d.total);
+
+    const prevDebtRow = document.getElementById("pb-prev-debt-row");
+    if (prevDebt > 0) {
+      prevDebtRow.style.display = "flex";
+      document.getElementById("pb-prev-debt").textContent = fmtVnd(prevDebt);
+    } else {
+      prevDebtRow.style.display = "none";
+    }
+
+    document.getElementById("pb-grand-total").textContent = fmtVnd(grandTotal);
+    document.getElementById("pb-amount-words").textContent = numberToVietnameseWords(grandTotal);
+
+    // Hiển thị mã QR cá nhân hoặc VietQR tự động
+    const qrSec = document.getElementById("pb-qr-section");
+    const qrImg = document.getElementById("pb-qr-img");
+    const bankInfo = document.getElementById("pb-bank-info");
+    if (d.qr) {
+      qrImg.src = d.qr;
+      if (d.bank && d.account) {
+        bankInfo.textContent = `${d.bank} · STK: ${d.account} · ${d.accname || d.landlord}`;
+      } else {
+        bankInfo.textContent = `${d.accname || d.landlord} · Nội dung: ${d.content}`;
+      }
+      qrSec.style.display = "block";
+    } else {
+      qrSec.style.display = "none";
+    }
+
+    // Tin nhắn chữ mẫu để gửi Zalo
+    const msgLines = [
+      `THÔNG BÁO TIỀN PHÒNG THÁNG ${d.periodLabel}`,
+      `Phòng: ${d.room} - Khách thuê: ${d.tenant}`,
+      `Mã hóa đơn: ${d.code} (Hạn TT: ${d.due})`,
+      `----------------------------`,
+      `1. Tiền phòng: ${fmtVnd(d.roomPrice)}`,
+      `2. Phí dịch vụ: ${fmtVnd(d.serviceFee)}`,
+      `3. Tiền điện (${d.eold} -> ${d.enew} = ${d.eused} kWh): ${fmtVnd(d.ecost)}`,
+      `4. Tiền nước (${d.wold} -> ${d.wnew} = ${d.wused} m3): ${fmtVnd(d.wcost)}`,
+      `----------------------------`,
+      `Tổng hóa đơn kỳ này: ${fmtVnd(d.total)}`,
+    ];
+    if (prevDebt > 0) {
+      msgLines.push(`Nợ kỳ trước: ${fmtVnd(prevDebt)}`);
+    }
+    msgLines.push(`TỔNG CỘNG PHẢI TRẢ: ${fmtVnd(grandTotal)}`);
+    if (d.account) {
+      msgLines.push(`STK chuyển khoản: ${d.bank} - ${d.account} (${d.accname})`);
+    }
+    msgLines.push(`Nội dung CK: ${d.content}`);
+    document.getElementById("rcp-plain-text").value = msgLines.join("\n");
+
+    const markForm = document.getElementById("rcp-mark-sent-form");
+    const markBtn = document.getElementById("rcp-btn-mark-sent");
+    markForm.action = d.sentUrl;
+    markBtn.innerHTML = d.isSent === "1"
+      ? `<i data-lucide="check-circle-2"></i> Đã gửi (Cập nhật lại)`
+      : `<i data-lucide="check-circle-2"></i> Đánh dấu đã gửi`;
+    if (window.lucide) lucide.createIcons();
+
+    rcpModal.classList.add("open");
+  };
+
+  document.querySelectorAll(".js-open-receipt").forEach((btn) => {
+    btn.addEventListener("click", () => openReceiptFromBtn(btn));
+  });
+
+  document.querySelectorAll(".js-trigger-receipt").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const targetBtn = document.querySelector(`.js-open-receipt[data-id="${btn.dataset.invId}"]`);
+      if (targetBtn) openReceiptFromBtn(targetBtn);
+    });
+  });
+
+  // Sao chép tin nhắn chữ
+  document.getElementById("rcp-btn-copy-text")?.addEventListener("click", async function () {
+    const txt = document.getElementById("rcp-plain-text").value;
+    try {
+      await navigator.clipboard.writeText(txt);
+    } catch {
+      const el = document.getElementById("rcp-plain-text");
+      el.select();
+      document.execCommand("copy");
+    }
+    const oldHtml = this.innerHTML;
+    this.textContent = "Đã sao chép ✓";
+    setTimeout(() => {
+      this.innerHTML = oldHtml;
+      if (window.lucide) lucide.createIcons();
+    }, 1500);
+  });
+
+  // Tải ảnh phiếu hóa đơn (PNG)
+  document.getElementById("rcp-btn-download-img")?.addEventListener("click", async function () {
+    const target = document.getElementById("paper-bill-capture");
+    if (!target || typeof html2canvas === "undefined") {
+      window.print();
+      return;
+    }
+    subtabBtns[0]?.click();
+    const oldHtml = this.innerHTML;
+    this.textContent = "Đang xuất ảnh...";
+    try {
+      const canvas = await html2canvas(target, { scale: 2, useCORS: true, backgroundColor: "#ffffff" });
+      const link = document.createElement("a");
+      link.download = currentReceiptFilename;
+      link.href = canvas.toDataURL("image/png");
+      link.click();
+    } finally {
+      this.innerHTML = oldHtml;
+      if (window.lucide) lucide.createIcons();
+    }
+  });
+
+  // Chọn nhiều hóa đơn để xóa ở tab Tất cả hóa đơn
+  const selectAll = document.getElementById("select-all-invoices");
+  const rowChecks = Array.from(document.querySelectorAll(".js-invoice-check"));
+  const bulkForm = document.getElementById("bulk-delete-form");
+  const bulkInputs = document.getElementById("bulk-delete-inputs");
+  const bulkBtn = document.getElementById("btn-bulk-delete");
+
+  const syncBulkState = () => {
+    const checked = rowChecks.filter((cb) => cb.checked);
+    if (bulkBtn) {
+      bulkBtn.style.display = checked.length > 0 ? "inline-flex" : "none";
+      bulkBtn.textContent = `Xóa đã chọn (${checked.length})`;
+    }
+    if (selectAll && rowChecks.length > 0) {
+      selectAll.checked = checked.length === rowChecks.length;
+      selectAll.indeterminate = checked.length > 0 && checked.length < rowChecks.length;
+    }
+  };
+
+  selectAll?.addEventListener("change", () => {
+    rowChecks.forEach((cb) => (cb.checked = selectAll.checked));
+    syncBulkState();
+  });
+  rowChecks.forEach((cb) => cb.addEventListener("change", syncBulkState));
+
+  if (bulkForm && bulkInputs) {
+    bulkForm.addEventListener("submit", (e) => {
+      const checked = rowChecks.filter((cb) => cb.checked);
+      if (checked.length === 0) {
+        e.preventDefault();
+        return;
+      }
+      bulkInputs.innerHTML = "";
+      checked.forEach((cb) => {
+        const input = document.createElement("input");
+        input.type = "hidden";
+        input.name = "invoice_ids";
+        input.value = cb.value;
+        bulkInputs.appendChild(input);
+      });
+    });
+    bulkForm.dataset.confirm = "Xóa vĩnh viễn các hóa đơn đã chọn?";
+  }
+});
+</script>
+{% endblock %}

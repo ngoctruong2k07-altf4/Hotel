@@ -1,0 +1,170 @@
+{% load vnd_filters %}
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <title>Hợp đồng thuê phòng {{ c.room.code }}</title>
+  <style>
+    body {
+      font-family: "Times New Roman", Times, serif;
+      color: #111;
+      line-height: 1.6;
+      max-width: 780px;
+      margin: 24px auto;
+      padding: 0 20px;
+      font-size: 15px;
+    }
+    .no-print {
+      display: flex;
+      justify-content: flex-end;
+      gap: 10px;
+      margin-bottom: 18px;
+      font-family: system-ui, sans-serif;
+    }
+    .btn {
+      padding: 8px 16px;
+      border-radius: 6px;
+      border: 1px solid #cbd5e1;
+      background: #fff;
+      cursor: pointer;
+      font-weight: 600;
+    }
+    .btn-primary {
+      background: #2563eb;
+      color: #fff;
+      border-color: #2563eb;
+    }
+    .header-nat {
+      text-align: center;
+      margin-bottom: 18px;
+    }
+    .header-nat h3, .header-nat h4 {
+      margin: 2px 0;
+      text-transform: uppercase;
+    }
+    .title {
+      text-align: center;
+      font-size: 20px;
+      font-weight: bold;
+      margin: 20px 0 6px;
+      text-transform: uppercase;
+    }
+    .sub-code {
+      text-align: center;
+      font-style: italic;
+      margin-bottom: 18px;
+    }
+    .section-title {
+      font-weight: bold;
+      text-transform: uppercase;
+      margin-top: 14px;
+      margin-bottom: 4px;
+    }
+    table.members {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 8px 0 12px;
+    }
+    table.members th, table.members td {
+      border: 1px solid #444;
+      padding: 6px 10px;
+      text-align: left;
+      font-size: 14px;
+    }
+    .signs {
+      display: flex;
+      justify-content: space-between;
+      margin-top: 36px;
+      text-align: center;
+    }
+    .sign-col {
+      width: 45%;
+    }
+    @media print {
+      .no-print { display: none; }
+      body { margin: 0; }
+    }
+  </style>
+</head>
+<body>
+  <div class="no-print">
+    <button class="btn" onclick="window.close()">Đóng</button>
+    <button class="btn btn-primary" onclick="window.print()">In hợp đồng</button>
+  </div>
+
+  <div class="header-nat">
+    <h3>CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM</h3>
+    <h4>Độc lập - Tự do - Hạnh phúc</h4>
+    <div>-----------------------</div>
+  </div>
+
+  <div class="title">HỢP ĐỒNG THUÊ PHÒNG TRỌ</div>
+  <div class="sub-code">Số: {{ c.id }}/HĐTP-{{ c.room.code }}</div>
+
+  <p>Hôm nay, ngày {{ c.start_date|date:"d" }} tháng {{ c.start_date|date:"m" }} năm {{ c.start_date|date:"Y" }}, chúng tôi gồm có:</p>
+
+  <div class="section-title">1. BÊN CHO THUÊ (BÊN A):</div>
+  <div>
+    - Họ và tên: <strong>{% if c.room.owner and c.room.owner.profile %}{{ c.room.owner.profile.full_name|default:c.room.owner.username }}{% else %}Chủ nhà trọ{% endif %}</strong><br />
+    - Số điện thoại: {% if c.room.owner and c.room.owner.profile %}{{ c.room.owner.profile.phone|default:"........................" }}{% else %}........................{% endif %}<br />
+    - Địa chỉ nhà trọ: {{ c.room.address|default:c.room.district|default:"................................................" }}
+  </div>
+
+  <div class="section-title">2. BÊN THUÊ PHÒNG (BÊN B):</div>
+  <div>
+    - Họ và tên: <strong>{{ c.tenant.full_name }}</strong><br />
+    - Số CCCD/CMND: {{ c.tenant.cccd }}<br />
+    - Số điện thoại: {{ c.tenant.phone }}<br />
+    - Quê quán: {{ c.tenant.hometown|default:"................................................" }}
+  </div>
+
+  {% if c.roommates.all %}
+  <div class="section-title">3. DANH SÁCH THÀNH VIÊN Ở CÙNG PHÒNG:</div>
+  <table class="members">
+    <thead>
+      <tr>
+        <th>STT</th>
+        <th>Họ và tên</th>
+        <th>Số CCCD</th>
+        <th>Số điện thoại</th>
+        <th>Quan hệ</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for rm in c.roommates.all %}
+      <tr>
+        <td>{{ forloop.counter }}</td>
+        <td>{{ rm.full_name }}</td>
+        <td>{{ rm.cccd|default:"—" }}</td>
+        <td>{{ rm.phone|default:"—" }}</td>
+        <td>{{ rm.relationship }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% endif %}
+
+  <div class="section-title">NỘI DUNG THỎA THUẬN:</div>
+  <p>
+    <strong>Điều 1:</strong> Bên A đồng ý cho Bên B thuê phòng trọ mã số <strong>{{ c.room.code }}</strong> (Tầng {{ c.room.floor }}, diện tích {{ c.room.area }} m², số người ở tối đa {{ c.room.max_occupants }} người).<br />
+    <strong>Điều 2:</strong> Thời hạn thuê từ ngày <strong>{{ c.start_date|date:"d/m/Y" }}</strong> đến ngày <strong>{{ c.end_date|date:"d/m/Y" }}</strong>.<br />
+    <strong>Điều 3:</strong> Giá thuê phòng là <strong>{{ c.monthly_rent|vnd }}/tháng</strong>. Tiền đặt cọc đảm bảo hợp đồng là <strong>{{ c.deposit|vnd }}</strong> (sẽ được hoàn trả khi thanh lý hợp đồng đúng hạn và không hư hỏng tài sản).<br />
+    <strong>Điều 4:</strong> Bên B có trách nhiệm thanh toán tiền phòng, tiền điện nước đúng hạn hàng tháng, giữ gìn vệ sinh chung và tuân thủ quy định phòng cháy chữa cháy, an ninh trật tự tại khu trọ.
+  </p>
+
+  {% if c.note %}
+    <p><strong>Ghi chú bổ sung:</strong> {{ c.note }}</p>
+  {% endif %}
+
+  <div class="signs">
+    <div class="sign-col">
+      <strong>ĐẠI DIỆN BÊN A</strong><br />
+      <em>(Ký và ghi rõ họ tên)</em>
+    </div>
+    <div class="sign-col">
+      <strong>ĐẠI DIỆN BÊN B</strong><br />
+      <em>(Ký và ghi rõ họ tên)</em>
+    </div>
+  </div>
+</body>
+</html>

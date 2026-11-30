@@ -1,0 +1,72 @@
+{% extends "phongtro/base.html" %}
+{% block title %}Đăng ký tài khoản - Quản Lý Phòng Trọ{% endblock %}
+{% block auth_content %}
+<div class="auth-card" style="max-width:480px;">
+  <div class="auth-header">
+    <div class="brand-icon">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+        <path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path>
+        <circle cx="8.5" cy="7" r="4"></circle>
+        <line x1="20" y1="8" x2="20" y2="14"></line>
+        <line x1="23" y1="11" x2="17" y2="11"></line>
+      </svg>
+    </div>
+    <h1>Tạo tài khoản mới</h1>
+    <p>Chọn vai trò phù hợp để bắt đầu sử dụng</p>
+  </div>
+
+  <form method="post">
+    {% csrf_token %}
+    <label>Bạn là *</label>
+    <div class="role-selector">
+      <div class="role-option">
+        <input type="radio" id="role-tenant" name="role" value="tenant" checked />
+        <label for="role-tenant">
+          <strong>Người thuê</strong>
+          <small>Tìm phòng & xem ảnh</small>
+        </label>
+      </div>
+      <div class="role-option">
+        <input type="radio" id="role-landlord" name="role" value="landlord" />
+        <label for="role-landlord">
+          <strong>Chủ trọ</strong>
+          <small>Đăng phòng & quản lý</small>
+        </label>
+      </div>
+    </div>
+
+    <div class="form-field">
+      <label>Họ và tên *</label>
+      <input name="full_name" required placeholder="VD: Nguyễn Văn A" />
+    </div>
+
+    <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px;">
+      <div class="form-field">
+        <label>Số điện thoại *</label>
+        <input name="phone" required placeholder="0905xxxxxx" />
+      </div>
+      <div class="form-field">
+        <label>Tên đăng nhập *</label>
+        <input name="username" required placeholder="nguyenvana" />
+      </div>
+    </div>
+
+    <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-bottom:18px;">
+      <div>
+        <label>Mật khẩu *</label>
+        <input type="password" name="password" required minlength="6" placeholder="Tối thiểu 6 ký tự" />
+      </div>
+      <div>
+        <label>Nhập lại mật khẩu *</label>
+        <input type="password" name="confirm_password" required minlength="6" placeholder="Nhập lại mật khẩu" />
+      </div>
+    </div>
+
+    <button class="btn btn-primary" type="submit" style="width:100%; padding:11px;">Tạo tài khoản</button>
+  </form>
+
+  <div class="auth-footer">
+    Đã có tài khoản? <a href="{% url 'phongtro:login' %}" style="font-weight:600;">Đăng nhập</a>
+  </div>
+</div>
+{% endblock %}
